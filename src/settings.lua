@@ -31,7 +31,7 @@ function settings.draw()
     if changed then storage.retention = math.floor(value) end
     ui.text("0 = unlimited. Cleanup after next successful export.")
     if ui.button("Browse telemetry folder") then
-        launch(windows .. "\\explorer.exe", { (settings.directory:gsub("/", "\\")) })
+        launch(windows .. "\\System32\\rundll32.exe", { "url.dll,FileProtocolHandler", (settings.directory:gsub("/", "\\")) })
     end
     if ui.button("Open telemetry viewer") then
         local viewer = ac.getFolder(ac.FolderID.Root) .. "/apps/lua/ACInputTrace/telemetry_viewer.html"
