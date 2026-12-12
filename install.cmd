@@ -10,7 +10,7 @@ set "AC=%AC:"=%"
 for %%I in ("%AC%") do set "AC=%%~fI"
 set "DEST=%AC%\apps\lua\ACInputTrace"
 set "SRC=%~dp0src"
-set "FILES=manifest.ini ACInputTrace.lua telemetry.lua telemetry_viewer.html icon.png"
+set "FILES=manifest.ini ACInputTrace.lua telemetry.lua settings.lua telemetry_viewer.html icon.png"
 echo Game: "%AC%"
 echo Target: "%DEST%"
 if not exist "%AC%\acs.exe" goto invalid
@@ -38,7 +38,7 @@ for %%F in (%FILES%) do (
 )
 echo Final target contents:
 dir /a /b "%DEST%"
-echo SUCCESS: All five application files verified. Telemetry preserved.
+echo SUCCESS: All six application files verified. Telemetry preserved.
 pause
 exit /b 0
 :invalid
