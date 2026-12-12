@@ -19,6 +19,11 @@ local yellow = rgbm(1, 0.85, 0.1, 1)
 local grid = rgbm(1, 1, 1, 0.12)
 local background = rgbm(0.025, 0.025, 0.025, 0.85)
 local telemetry = require("telemetry")
+local settings = require("settings")
+
+function script.windowSettings()
+    settings.draw()
+end
 
 local function clamp(value)
     return math.max(0, math.min(1, value))
