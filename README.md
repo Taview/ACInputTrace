@@ -26,19 +26,19 @@ ACInputTrace/
 
 ## Installation and updates
 
-Close Assetto Corsa before installing or updating. Place the four existing application files in `src/` and run:
+Close Assetto Corsa before installing or updating. Clone or download this repository, then run:
 
 ```cmd
 install.cmd "E:\SteamApp\steamapps\common\assettocorsa"
 ```
 
-Without an argument the script prompts for the installation directory. Press Enter to use the standard Steam path under Program Files (x86). The script checks for `acs.exe` and copies the four application files to `apps/lua/ACInputTrace/`. Run it again to update. Existing CSV files are retained.
+Without an argument the script prompts for the installation directory. Press Enter to use `E:\SteamApp\steamapps\common\assettocorsa` (the current script default; enter your own path if different). The script checks for `acs.exe` and copies and verifies the five application files to `apps/lua/ACInputTrace/`. Run it again to update. The installer creates `telemetry/` and retains existing recordings.
 
 ## Usage
 
 Enable the Lua app in CSP/Assetto Corsa as needed and open ACInputTrace from the in-game app sidebar. The live graph shows brake (red), throttle (green) and absolute steering (yellow). Move or resize the app as needed.
 
-Lap CSV files and session results are written to the installed app directory when laps finish. Open `telemetry_viewer.html` in your browser and drag one or more lap CSV files into it. Click the track to inspect a section, adjust the selection width and compare laps. The viewer works locally and does not upload data. Track percentages are used instead of verified corner numbering.
+Lap CSV files and session results are written to `apps/lua/ACInputTrace/telemetry/` when laps finish. Open `telemetry_viewer.html` in your browser and drag one or more lap CSV files into it. Click the track to inspect a section, adjust the selection width and compare laps. The viewer works locally and does not upload data. Track percentages are used instead of verified corner numbering.
 
 ## CSV format
 
@@ -65,4 +65,4 @@ Close Assetto Corsa and run:
 uninstall.cmd "E:\SteamApp\steamapps\common\assettocorsa"
 ```
 
-Only the four known application files are removed. CSV files and other files are preserved. The application directory is removed only if empty.
+Only the five known application files are removed. The telemetry directory, CSV files and other files are preserved. The application directory remains in place.
