@@ -11,7 +11,8 @@ local steering = {}
 local head = 0
 local count = 0
 local time = 0
-local lastSample = -1
+local nextSample = 0
+local sampleInterval = 1 / sampleRate
 
 local red = rgbm(1, 0.15, 0.15, 1)
 local green = rgbm(0.15, 1, 0.3, 1)
@@ -37,11 +38,12 @@ function script.update(dt)
 
     telemetry.updateLapState(car)
 
-    if time - lastSample < 1 / sampleRate then
+    if time < nextSample then
         return
     end
 
-    lastSample = time
+    -- Preserve the sampling phase, skipping missed slots after long frames.
+    nextSample = nextSample + (math.floor((time - nextSample) / sampleInterval) + 1) * sampleInterval
 
     -- Update live graph
     head = head % capacity + 1
