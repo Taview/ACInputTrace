@@ -110,9 +110,9 @@ function script.windowMain()
         )
     end
 
-    drawTrace(steering, yellow, origin, size)
-    drawTrace(throttles, green, origin, size)
-    drawTrace(brakes, red, origin, size)
+    if settings.visible("showSteering") then drawTrace(steering, yellow, origin, size) end
+    if settings.visible("showThrottle") then drawTrace(throttles, green, origin, size) end
+    if settings.visible("showBrake") then drawTrace(brakes, red, origin, size) end
 
     ui.dummy(size)
 end
