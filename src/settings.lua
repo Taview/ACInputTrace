@@ -10,6 +10,8 @@ function settings.retention()
     return math.max(0, math.floor(storage.retention))
 end
 
+local windows = os.getenv("SystemRoot") or "C:\\Windows"
+
 local function launch(filename, arguments)
     local ok, err = pcall(os.runConsoleProcess, {
         filename = filename,
@@ -29,10 +31,11 @@ function settings.draw()
     if changed then storage.retention = math.floor(value) end
     ui.text("0 = unlimited. Cleanup after next successful export.")
     if ui.button("Browse telemetry folder") then
-        launch("explorer.exe", { settings.directory:gsub("/", "\\") })
+        launch(windows .. "\\explorer.exe", { (settings.directory:gsub("/", "\\")) })
     end
     if ui.button("Open telemetry viewer") then
-        launch("rundll32.exe", { "url.dll,FileProtocolHandler", ac.getFolder(ac.FolderID.Root) .. "/apps/lua/ACInputTrace/telemetry_viewer.html" })
+        local viewer = ac.getFolder(ac.FolderID.Root) .. "/apps/lua/ACInputTrace/telemetry_viewer.html"
+        launch(windows .. "\\System32\\rundll32.exe", { "url.dll,FileProtocolHandler", (viewer:gsub("/", "\\")) })
     end
 end
 
