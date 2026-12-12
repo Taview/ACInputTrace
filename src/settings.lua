@@ -1,5 +1,5 @@
 local settings = {}
-local storage = ac.storage({ recording = true, retention = 100 }, "ACInputTrace")
+local storage = ac.storage({ recording = true, retention = 100, showBrake = true, showThrottle = true, showSteering = true }, "ACInputTrace")
 settings.directory = ac.getFolder(ac.FolderID.Root) .. "/apps/lua/ACInputTrace/telemetry"
 
 function settings.recording()
@@ -23,7 +23,16 @@ local function launch(filename, arguments)
     if not ok then ac.log("Launch failed: " .. tostring(err)) end
 end
 
+function settings.visible(channel)
+    return storage[channel]
+end
+
 function settings.draw()
+    ui.text("Visible traces")
+    if ui.checkbox("Brake", storage.showBrake) then storage.showBrake = not storage.showBrake end
+    if ui.checkbox("Throttle", storage.showThrottle) then storage.showThrottle = not storage.showThrottle end
+    if ui.checkbox("Steering", storage.showSteering) then storage.showSteering = not storage.showSteering end
+    ui.separator()
     if ui.checkbox("Record telemetry", storage.recording) then
         storage.recording = not storage.recording
     end
