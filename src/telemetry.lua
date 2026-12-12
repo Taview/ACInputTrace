@@ -1,5 +1,8 @@
 
 local telemetry = {}
+local settings = require("settings")
+local wasRecording = settings.recording()
+local waitingForLap = false
 
 local sim = ac.getSim()
 
@@ -38,6 +41,32 @@ local header = table.concat({
     "z"
 }, ",") .. "\n"
 
+local function formatLapTime(ms)
+    return string.format("%02d:%02d:%02d.%03d",
+        math.floor(ms / 3600000), math.floor(ms / 60000) % 60,
+        math.floor(ms / 1000) % 60, ms % 1000)
+end
+
+local function prune()
+    local limit = settings.retention()
+    if limit == 0 then return end
+    local files = {}
+    io.scanDir(settings.directory, "*.csv", function(name, attributes)
+        if not attributes.isDirectory and not attributes.isReparsePoint
+            and name:match("^%d%d%d%d%d%d%d%d_%d%d%d%d%d%d_[%w_%-]+_s%d+_lap_%d+%.csv$") then
+            files[#files + 1] = { name = name, time = attributes.lastWriteTime }
+        end
+    end)
+    table.sort(files, function(a, b)
+        if a.time == b.time then return a.name < b.name end
+        return a.time < b.time
+    end)
+    for i = 1, #files - limit do
+        local ok, err = os.remove(settings.directory .. "/" .. files[i].name)
+        if not ok then ac.log("Retention failed: " .. tostring(err)) end
+    end
+end
+
 local function saveLap(car)
     if #rows == 0 then return end
 
@@ -49,10 +78,10 @@ local function saveLap(car)
     )
 
     local resultRow = string.format(
-        "%d,%d,%.3f,%d,%d,%d\n",
+        "%d,%d,%s,%d,%d,%d\n",
         sessionIndex,
         currentLap + 1,
-        car.previousLapTimeMs / 1000,
+        formatLapTime(car.previousLapTimeMs),
         valid and 1 or 0,
         complete and 1 or 0,
         #rows
@@ -65,10 +94,12 @@ local function saveLap(car)
         return
     end
 
-    file:write(header)
-    file:write(table.concat(rows, "\n"))
-    file:write("\n")
-    file:close()
+    local written, writeError = file:write(header, table.concat(rows, "\n"), "\n")
+    local closed, closeError = file:close()
+    if not written or not closed then
+        ac.log("Telemetry write failed: " .. tostring(writeError or closeError))
+        return
+    end
 
     local resultsPath = prefix .. "_results.csv"
     local results, resultsError = io.open(resultsPath, "a+")
@@ -90,9 +121,17 @@ local function saveLap(car)
     end
 
     ac.log("Telemetry saved: " .. filename)
+    local ok, err = pcall(prune)
+    if not ok then ac.log("Retention failed: " .. tostring(err)) end
 end
 
 function telemetry.updateLapState(car)
+    local recording = settings.recording()
+    if recording ~= wasRecording then
+        rows = {}
+        waitingForLap = true
+        wasRecording = recording
+    end
     if sim.isPaused then return end
 
     if currentLap == nil
@@ -109,11 +148,11 @@ function telemetry.updateLapState(car)
 
     elseif car.lapCount > currentLap then
 
-        local ok, err = pcall(saveLap, car)
-
-        if not ok then
-            ac.log("Lap export failed: " .. tostring(err))
+        if recording and not waitingForLap then
+            local ok, err = pcall(saveLap, car)
+            if not ok then ac.log("Lap export failed: " .. tostring(err)) end
         end
+        waitingForLap = not recording
 
         currentLap = car.lapCount
         rows = {}
@@ -125,7 +164,7 @@ function telemetry.updateLapState(car)
 end
 
 function telemetry.record(car, time)
-    if sim.isPaused or currentLap == nil then
+    if sim.isPaused or currentLap == nil or not wasRecording or waitingForLap then
         return
     end
 
