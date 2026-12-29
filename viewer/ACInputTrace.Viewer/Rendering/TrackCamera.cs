@@ -46,7 +46,7 @@ internal sealed class TrackCamera
     public Matrix Matrix => new(-Scale, 0, 0, -Scale,
         Viewport.Width / 2 + Center.X * Scale, Viewport.Height / 2 + Center.Z * Scale);
 
-    public Point Project(PlanarVector point) => Matrix.Transform(new(point.X, point.Z));
+    public Point Project(PlanarVector point) => Matrix.Transform(new Point(point.X, point.Z));
     public PlanarVector Unproject(Point point) => new(Center.X + (Viewport.Width / 2 - point.X) / Scale,
         Center.Z + (Viewport.Height / 2 - point.Y) / Scale);
 
