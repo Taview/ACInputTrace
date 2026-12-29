@@ -1,0 +1,28 @@
+name: WPF viewer build and tests
+
+on:
+  push:
+    branches: [main, feature/track-geometry]
+    paths:
+      - 'viewer/**'
+      - '.github/workflows/viewer-build.yml'
+  pull_request:
+    paths:
+      - 'viewer/**'
+      - '.github/workflows/viewer-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build solution
+        run: dotnet build viewer/ACInputTrace.slnx --configuration Release
+      - name: Run core tests
+        run: dotnet test viewer/ACInputTrace.Tests/ACInputTrace.Tests.csproj --configuration Release --no-build

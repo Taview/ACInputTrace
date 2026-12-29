@@ -1,0 +1,234 @@
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using ACInputTrace.Core.Model;
+using ACInputTrace.Core.Playback;
+
+namespace ACInputTrace.Viewer.Rendering;
+
+public sealed class TrackMap : LayeredDrawingSurface
+{
+    private const double HeadingArrowPixels = 78;
+    private const double VelocityArrowPixels = 112;
+    private const double PanThresholdPixels = 3;
+    private readonly TrackCamera camera = new();
+    private readonly MatrixTransform worldTransform = new();
+    private TrackDrawingCache? cache;
+    private Point? dragOrigin;
+    private Point lastPointer;
+    private bool dragged;
+    private readonly List<(PlanarVector Position, FormattedText Text)> mapLabels = new();
+    private double scaleLegendMeters;
+    private FormattedText? scaleLegendText;
+    private double labelPixelsPerDip;
+
+    public static readonly DependencyProperty TimelineProperty = DependencyProperty.Register(nameof(Timeline), typeof(ReplayTimeline),
+        typeof(TrackMap), new PropertyMetadata(null, (owner, args) => ((TrackMap)owner).TimelineChanged((ReplayTimeline?)args.OldValue)));
+    public static readonly DependencyProperty FrameProperty = DependencyProperty.Register(nameof(Frame), typeof(ReplayFrame?),
+        typeof(TrackMap), new PropertyMetadata(null, (owner, _) => ((TrackMap)owner).RenderFrame()));
+    public static readonly DependencyProperty ZoomProperty = DependencyProperty.Register(nameof(Zoom), typeof(double),
+        typeof(TrackMap), new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (owner, _) => ((TrackMap)owner).ResizeScene()));
+    public static readonly DependencyProperty FollowProperty = DependencyProperty.Register(nameof(Follow), typeof(bool),
+        typeof(TrackMap), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (owner, _) => ((TrackMap)owner).RenderFrame()));
+    public static readonly DependencyProperty ShowVectorsProperty = DependencyProperty.Register(nameof(ShowVectors), typeof(bool),
+        typeof(TrackMap), new PropertyMetadata(true, (owner, _) => ((TrackMap)owner).RenderFrame()));
+    public static readonly DependencyProperty ShowAllLinesProperty = DependencyProperty.Register(nameof(ShowAllLines), typeof(bool),
+        typeof(TrackMap), new PropertyMetadata(false, (owner, _) => ((TrackMap)owner).DrawScene()));
+    public static readonly DependencyProperty ShowSplineProperty = DependencyProperty.Register(nameof(ShowSpline), typeof(bool),
+        typeof(TrackMap), new PropertyMetadata(false, (owner, _) => ((TrackMap)owner).DrawScene()));
+
+    public ReplayTimeline? Timeline { get => (ReplayTimeline?)GetValue(TimelineProperty); set => SetValue(TimelineProperty, value); }
+    public ReplayFrame? Frame { get => (ReplayFrame?)GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
+    public double Zoom { get => (double)GetValue(ZoomProperty); set => SetValue(ZoomProperty, value); }
+    public bool Follow { get => (bool)GetValue(FollowProperty); set => SetValue(FollowProperty, value); }
+    public bool ShowVectors { get => (bool)GetValue(ShowVectorsProperty); set => SetValue(ShowVectorsProperty, value); }
+    public bool ShowAllLines { get => (bool)GetValue(ShowAllLinesProperty); set => SetValue(ShowAllLinesProperty, value); }
+    public bool ShowSpline { get => (bool)GetValue(ShowSplineProperty); set => SetValue(ShowSplineProperty, value); }
+    public event Action<double>? ProgressRequested;
+
+    public TrackMap()
+    {
+        StaticLayer.Transform = worldTransform;
+        SizeChanged += (_, _) => ResizeScene();
+        Cursor = Cursors.Hand;
+    }
+
+    public void Fit()
+    {
+        if (Timeline is not { } timeline) return;
+        camera.Fit(timeline.Session.Track, timeline.Section);
+        SetCurrentValue(FollowProperty, false);
+        SetCurrentValue(ZoomProperty, 1.0);
+        ResizeScene();
+    }
+
+    private void TimelineChanged(ReplayTimeline? previous)
+    {
+        if (Timeline is not { } timeline)
+        {
+            cache = null;
+            DrawScene();
+            RenderFrame();
+            return;
+        }
+        if (!ReferenceEquals(cache?.Session, timeline.Session))
+            cache = new(timeline.Session);
+
+        if (previous is null || !ReferenceEquals(previous.Session, timeline.Session) || previous.Section != timeline.Section)
+            Fit();
+        else
+            DrawScene();
+    }
+
+    private void ResizeScene()
+    {
+        camera.Resize(RenderSize, Zoom);
+        DrawScene();
+        RenderFrame();
+    }
+
+    private void DrawScene()
+    {
+        using var context = StaticLayer.RenderOpen();
+        if (cache is null || Timeline is not { } timeline || ActualWidth <= 0 || ActualHeight <= 0) return;
+        var scale = camera.Scale;
+        context.DrawGeometry(RenderPalette.Road, null, cache.Road);
+        var boundaryPen = RenderPalette.CreatePen(RenderPalette.Boundary, 1.1 / scale);
+        context.DrawGeometry(null, boundaryPen, cache.LeftBoundary);
+        context.DrawGeometry(null, boundaryPen, cache.RightBoundary);
+        if (ShowSpline)
+            context.DrawGeometry(null, RenderPalette.CreatePen(RenderPalette.Spline, 1 / scale, DashStyles.Dash), cache.Spline);
+        if (ShowAllLines)
+        {
+            var pen = RenderPalette.CreatePen(RenderPalette.Spline, 0.7 / scale);
+            foreach (var lap in timeline.Session.Laps)
+                if (lap != timeline.SelectedLap && lap != timeline.GhostLap) context.DrawGeometry(null, pen, cache.PathFor(lap));
+        }
+        if (timeline.GhostLap is { } ghost)
+            context.DrawGeometry(null, RenderPalette.CreatePen(RenderPalette.Ghost, 1.65 / scale, DashStyles.Dash), cache.PathFor(ghost));
+        context.DrawGeometry(null, RenderPalette.CreatePen(RenderPalette.Selected, 1.8 / scale), cache.PathFor(timeline.SelectedLap));
+        if (timeline.Section.CurvaturePeakProgress is { } marker)
+        {
+            DrawGate(timeline.Section.EntryProgress, RenderPalette.Selected);
+            DrawGate(marker, RenderPalette.Ghost);
+            DrawGate(timeline.Section.ExitProgress, RenderPalette.Velocity);
+        }
+        worldTransform.Matrix = camera.Matrix;
+        RebuildLabels(timeline);
+
+        void DrawGate(double progress, Brush brush)
+        {
+            var gate = timeline.Session.Track.AtProgress(progress);
+            context.DrawLine(RenderPalette.CreatePen(brush, 1.4 / scale, DashStyles.Dash),
+                new(gate.Left.X, gate.Left.Z), new(gate.Right.X, gate.Right.Z));
+        }
+    }
+
+    private void RenderFrame()
+    {
+        using var context = OverlayLayer.RenderOpen();
+        if (Timeline is not { } timeline || Frame is not { } frame || ActualWidth <= 0 || ActualHeight <= 0) return;
+        if (Follow) camera.Center = frame.Selected.Position.Planar;
+        worldTransform.Matrix = camera.Matrix;
+
+        if (frame.Ghost is { } ghost)
+            DrawCar(context, ghost, frame.GhostMotion?.Heading, frame.GhostMotion?.TravelDirection, frame.GhostMotion?.EstimatedMovement, RenderPalette.Ghost, false);
+        DrawCar(context, frame.Selected, frame.Motion.Heading, frame.Motion.TravelDirection, frame.Motion.EstimatedMovement, RenderPalette.Selected, ShowVectors);
+
+        // Labels are screen-space; world geometry and text layout are retained.
+        if (labelPixelsPerDip != PixelsPerDip) RebuildLabels(timeline);
+        foreach (var label in mapLabels)
+        {
+            var point = camera.Project(label.Position);
+            if (point.X >= 0 && point.X < ActualWidth - 25 && point.Y >= 0 && point.Y < ActualHeight - 18)
+                context.DrawText(label.Text, point + new Vector(7, -14));
+        }
+        if (scaleLegendText is not null)
+        {
+            var origin = new Point(14, ActualHeight - 15);
+            context.DrawLine(RenderPalette.CursorPen, origin, origin + new Vector(scaleLegendMeters * camera.Scale, 0));
+            context.DrawText(scaleLegendText, origin + new Vector(0, -17));
+        }
+    }
+
+    private void RebuildLabels(ReplayTimeline timeline)
+    {
+        labelPixelsPerDip = PixelsPerDip;
+        mapLabels.Clear();
+        var track = timeline.Session.Track;
+        if (timeline.Section.Number == 0)
+        {
+            mapLabels.Add((track.Points[0].Center, RenderPalette.FormatText("S/F", labelPixelsPerDip)));
+            foreach (var candidate in timeline.Session.Sections)
+                if (candidate.CurvaturePeakProgress is { } progress)
+                    mapLabels.Add((track.AtProgress(progress).Center, RenderPalette.FormatText(candidate.Name, labelPixelsPerDip)));
+        }
+        else
+        {
+            mapLabels.Add((track.AtProgress(timeline.Section.EntryProgress).Left, RenderPalette.FormatText("Entry", labelPixelsPerDip, RenderPalette.Selected)));
+            if (timeline.Section.CurvaturePeakProgress is { } progress)
+                mapLabels.Add((track.AtProgress(progress).Left, RenderPalette.FormatText("Curvature peak", labelPixelsPerDip, RenderPalette.Ghost)));
+            mapLabels.Add((track.AtProgress(timeline.Section.ExitProgress).Left, RenderPalette.FormatText("Exit", labelPixelsPerDip, RenderPalette.Velocity)));
+        }
+        var desiredMeters = 80 / camera.Scale;
+        var decade = Math.Pow(10, Math.Floor(Math.Log10(desiredMeters)));
+        var ratio = desiredMeters / decade;
+        scaleLegendMeters = (ratio >= 5 ? 5 : ratio >= 2 ? 2 : 1) * decade;
+        scaleLegendText = RenderPalette.FormatText($"{scaleLegendMeters:G} m", labelPixelsPerDip);
+    }
+
+    private void DrawCar(DrawingContext context, TelemetrySample sample, PlanarVector? heading, PlanarVector? travel, PlanarVector? estimate, Brush body, bool vectors)
+    {
+        var center = camera.Project(sample.Position.Planar);
+        if (!new Rect(RenderSize).Contains(center)) return;
+        if ((heading ?? travel ?? estimate) is { } direction)
+            VehicleGlyph.DrawCar(context, center, direction, body);
+        else
+            context.DrawEllipse(body, RenderPalette.VehicleOutline, center, 5, 5);
+        if (!vectors) return;
+        if (travel is { } velocity) VehicleGlyph.DrawArrow(context, center, velocity, VelocityArrowPixels, RenderPalette.VelocityPen);
+        if (heading is { } forward) VehicleGlyph.DrawArrow(context, center, forward, HeadingArrowPixels, RenderPalette.HeadingPen);
+    }
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        if (Timeline is null) return;
+        lastPointer = e.GetPosition(this);
+        dragOrigin = lastPointer;
+        dragged = false;
+        CaptureMouse();
+        e.Handled = true;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (dragOrigin is not { } origin || !IsMouseCaptured) return;
+        var point = e.GetPosition(this);
+        if (!dragged && (point - origin).Length < PanThresholdPixels) return;
+        dragged = true;
+        SetCurrentValue(FollowProperty, false);
+        camera.Pan(point - lastPointer);
+        lastPointer = point;
+        RenderFrame();
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (dragOrigin is null) return;
+        dragOrigin = null;
+        ReleaseMouseCapture();
+        if (dragged || Timeline is not { } timeline) return;
+        var position = camera.Unproject(e.GetPosition(this));
+        var nearest = timeline.Session.Track.Points.MinBy(point => (point.Center - position).Length);
+        ProgressRequested?.Invoke(nearest.Progress);
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        dragOrigin = null;
+    }
+}

@@ -1,0 +1,229 @@
+<Window x:Class="ACInputTrace.Viewer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:render="clr-namespace:ACInputTrace.Viewer.Rendering"
+        Title="ACInputTrace · Telemetry Viewer" Width="1450" Height="960" MinWidth="1000" MinHeight="700"
+        WindowStartupLocation="CenterScreen" Style="{StaticResource {x:Type Window}}">
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" Content="Open telemetry folder" Click="OpenFolder_Click"
+                    IsEnabled="{Binding CanLoad}" Background="#245B96" Padding="16,9"/>
+            <Button DockPanel.Dock="Right" Content="Import details" Click="ImportDetails_Click"/>
+            <StackPanel>
+                <TextBlock Text="ACInputTrace" FontSize="26" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding ImportStatus}" Style="{StaticResource MutedText}"/>
+            </StackPanel>
+        </DockPanel>
+
+        <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="10" Margin="0,0,0,10">
+            <StackPanel>
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Text="Session" VerticalAlignment="Center" Margin="4,0,8,0"/>
+                    <ComboBox ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}"
+                              DisplayMemberPath="Identity.DisplayName" MinWidth="300" MaxWidth="850" HorizontalAlignment="Left"/>
+                </DockPanel>
+                <TextBlock Text="{Binding SessionSummary}" Style="{StaticResource MutedText}" Margin="4,7,0,5" TextWrapping="Wrap"/>
+                <DockPanel Margin="0,2">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Ghost" VerticalAlignment="Center"/>
+                        <ComboBox ItemsSource="{Binding GhostChoices}" SelectedItem="{Binding SelectedGhost}"
+                                  DisplayMemberPath="Label" MinWidth="145"/>
+                        <TextBlock Text="Sync" VerticalAlignment="Center"/>
+                        <ComboBox ItemsSource="{Binding SynchronizationModes}" SelectedItem="{Binding Synchronization}" MinWidth="90"/>
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Left" Text="Lap" Margin="4,0,8,0" VerticalAlignment="Center"/>
+                    <ListBox ItemsSource="{Binding LapChoices}" SelectedItem="{Binding SelectedLap}"
+                             DisplayMemberPath="ShortLabel" ItemContainerStyle="{StaticResource ChoiceItem}"
+                             Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                    </ListBox>
+                </DockPanel>
+                <DockPanel Margin="0,2">
+                    <TextBlock DockPanel.Dock="Left" Text="Section" Margin="4,0,8,0" VerticalAlignment="Center"/>
+                    <ListBox ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}"
+                             DisplayMemberPath="Name" ItemContainerStyle="{StaticResource ChoiceItem}"
+                             Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                    </ListBox>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="2" IsEnabled="{Binding HasSession}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="500"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="304" MinWidth="270"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="3*" MinHeight="250"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="2*" MinHeight="170"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Style="{StaticResource Panel}">
+                <DockPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="10,8">
+                        <TextBlock Text="{Binding SelectedSection.Name}" FontWeight="SemiBold" MinWidth="90" VerticalAlignment="Center"/>
+                        <TextBlock Text="Zoom" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
+                        <Slider x:Name="ZoomSlider" Minimum="1" Maximum="20" Value="1" Width="105" Margin="6,0" VerticalAlignment="Center"/>
+                        <CheckBox x:Name="FollowCheck" Content="Follow"/>
+                        <CheckBox x:Name="AllLinesCheck" Content="All lines"/>
+                        <CheckBox x:Name="SplineCheck" Content="AI spline"/>
+                        <CheckBox x:Name="VectorsCheck" Content="Vectors" IsChecked="True"/>
+                        <Button Content="{Binding PeakText}" IsEnabled="{Binding CanSeekPeak}" Click="Peak_Click" Margin="7,0,5,0"/>
+                        <Button Content="Fit" Click="Fit_Click"/>
+                    </WrapPanel>
+                    <WrapPanel DockPanel.Dock="Bottom" Margin="10,6">
+                        <TextBlock Text="▬ AI boundaries" Foreground="#9AAABD" Margin="0,0,12,0"/>
+                        <TextBlock Text="▬ Selected lap" Foreground="#6DACFF" Margin="0,0,12,0"/>
+                        <TextBlock Text="┄ Ghost" Foreground="#F2BF75" Margin="0,0,12,0"/>
+                        <TextBlock Text="➝ Chassis heading" Foreground="#F1F6FC" Margin="0,0,12,0"/>
+                        <TextBlock Text="➝ Velocity" Foreground="#57D89B"/>
+                    </WrapPanel>
+                    <Grid>
+                        <render:TrackMap x:Name="Map" Timeline="{Binding Timeline}" Frame="{Binding Frame}"
+                                         Zoom="{Binding Value, ElementName=ZoomSlider, Mode=TwoWay}"
+                                         Follow="{Binding IsChecked, ElementName=FollowCheck, Mode=TwoWay}"
+                                         ShowAllLines="{Binding IsChecked, ElementName=AllLinesCheck}"
+                                         ShowSpline="{Binding IsChecked, ElementName=SplineCheck}"
+                                         ShowVectors="{Binding IsChecked, ElementName=VectorsCheck}"/>
+                        <TextBlock Text="Open a telemetry folder" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers><DataTrigger Binding="{Binding HasSession}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Row="1" Style="{StaticResource Panel}" Margin="0,8" Padding="10">
+                <StackPanel>
+                    <Grid Margin="0,0,0,5">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="84"/><ColumnDefinition Width="*"/><ColumnDefinition Width="84"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Readout.Time}" VerticalAlignment="Center" FontFamily="Consolas"/>
+                        <Slider Grid.Column="1" Minimum="{Binding RangeStartSeconds}" Maximum="{Binding RangeEndSeconds}"
+                                Value="{Binding PositionSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" SmallChange="0.02"
+                                IsMoveToPointEnabled="True"/>
+                        <TextBlock Grid.Column="2" Text="{Binding RangeEnd}" HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="Consolas"/>
+                    </Grid>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="Click track or chart to seek · drag track to pan"
+                                   Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="|◀" Click="Restart_Click" ToolTip="Start of section"/>
+                            <Button Content="‹" Click="Previous_Click" ToolTip="Previous recorded sample"/>
+                            <Button Content="{Binding PlayText}" Click="Play_Click" IsEnabled="{Binding CanPlay}" MinWidth="88" Background="#245B96"/>
+                            <Button Content="›" Click="Next_Click" ToolTip="Next recorded sample"/>
+                            <TextBlock Text="Rate" VerticalAlignment="Center" Margin="6,0"/>
+                            <ComboBox ItemsSource="{Binding Rates}" SelectedItem="{Binding PlaybackRate}" Width="65"/>
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <TabControl Grid.Row="2" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}">
+                <TabItem Header="Synchronized traces">
+                    <DockPanel Background="{StaticResource PanelBrush}">
+                        <TextBlock DockPanel.Dock="Top" Text="Distance axis · solid selected / dashed ghost · signed steering and sideslip"
+                                   Style="{StaticResource MutedText}" Margin="8,6"/>
+                        <render:TelemetryChart x:Name="Chart" Timeline="{Binding Timeline}" Frame="{Binding Frame}"/>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Corner analysis">
+                    <DockPanel Background="{StaticResource PanelBrush}" Margin="6">
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,5">
+                            <Button Content="Fastest valid section as ghost" Click="Fastest_Click" IsEnabled="{Binding CanUseFastest}"/>
+                            <CheckBox Content="Include invalid / partial laps" IsChecked="{Binding IncludeInvalid}"/>
+                            <TextBlock Text="* Not verified complete and valid" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
+                        </WrapPanel>
+                        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Findings}" Margin="0,0,0,5">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#253646" CornerRadius="4" Padding="8,5" Margin="0,0,5,4">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource MutedText}"/>
+                                            <TextBlock Text="{Binding Value}" FontSize="17" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <DataGrid ItemsSource="{Binding CornerRows}" AutoGenerateColumns="False" IsReadOnly="True"
+                                  CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                                  Background="#19232F" RowBackground="#19232F" AlternatingRowBackground="#223142"
+                                  Foreground="#EAF1F8" HorizontalGridLinesBrush="#344356" VerticalGridLinesBrush="#344356"
+                                  BorderThickness="0" GridLinesVisibility="Horizontal">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Lap" Binding="{Binding Lap}"/>
+                                <DataGridTextColumn Header="Time (s)" Binding="{Binding Time}"/>
+                                <DataGridTextColumn Header="Δ best (s)" Binding="{Binding Delta}"/>
+                                <DataGridTextColumn Header="Entry km/h" Binding="{Binding Entry}"/>
+                                <DataGridTextColumn Header="Min km/h" Binding="{Binding Minimum}"/>
+                                <DataGridTextColumn Header="Exit km/h" Binding="{Binding Exit}"/>
+                                <DataGridTextColumn Header="Brake onset (m)" Binding="{Binding BrakeOnset}"/>
+                                <DataGridTextColumn Header="Peak brake (%)" Binding="{Binding PeakBrake}"/>
+                                <DataGridTextColumn Header="Brake at peak (%)" Binding="{Binding BrakeAtMarker}"/>
+                                <DataGridTextColumn Header="Throttle pickup (m)" Binding="{Binding ThrottlePickup}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </TabItem>
+            </TabControl>
+
+            <GridSplitter Grid.Column="1" Grid.RowSpan="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                          Background="Transparent" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
+
+            <Border Grid.Column="2" Grid.RowSpan="3" Style="{StaticResource Panel}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="12">
+                        <TextBlock Text="Distance-aligned delta" Style="{StaticResource MutedText}"/>
+                        <TextBlock Text="{Binding Readout.Delta}" Style="{StaticResource MetricText}" Foreground="#B4CBEC"/>
+                        <TextBlock Text="Selected minus ghost · negative is faster" Style="{StaticResource MutedText}"/>
+                        <Separator Margin="0,10" Background="#344356"/>
+                        <UniformGrid Columns="2">
+                            <StackPanel Margin="0,0,0,10"><TextBlock Text="Selected speed" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Readout.Speed}" Style="{StaticResource MetricText}"/></StackPanel>
+                            <StackPanel Margin="0,0,0,10"><TextBlock Text="Ghost speed" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Readout.GhostSpeed}" Style="{StaticResource MetricText}" Foreground="#F2BF75"/></StackPanel>
+                            <StackPanel Margin="0,0,0,10"><TextBlock Text="Brake" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Readout.Brake}" Style="{StaticResource MetricText}" Foreground="#FA777C"/></StackPanel>
+                            <StackPanel Margin="0,0,0,10"><TextBlock Text="Ghost brake" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Readout.GhostBrake}" Style="{StaticResource MetricText}"/></StackPanel>
+                            <StackPanel Margin="0,0,0,10"><TextBlock Text="Throttle" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Readout.Throttle}" Style="{StaticResource MetricText}" Foreground="#57D89B"/></StackPanel>
+                            <StackPanel Margin="0,0,0,10"><TextBlock Text="Ghost throttle" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Readout.GhostThrottle}" Style="{StaticResource MetricText}"/></StackPanel>
+                            <StackPanel Margin="0,0,0,10"><TextBlock Text="Steering" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Readout.Steering}" Style="{StaticResource MetricText}"/></StackPanel>
+                            <StackPanel Margin="0,0,0,10"><TextBlock Text="Gear" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Readout.Gear}" Style="{StaticResource MetricText}"/></StackPanel>
+                            <StackPanel Margin="0,0,0,10"><TextBlock Text="Left margin" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Readout.LeftMargin}" Style="{StaticResource MetricText}"/></StackPanel>
+                            <StackPanel Margin="0,0,0,10"><TextBlock Text="Right margin" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Readout.RightMargin}" Style="{StaticResource MetricText}"/></StackPanel>
+                        </UniformGrid>
+                        <TextBlock Text="Track progress" Style="{StaticResource MutedText}"/>
+                        <TextBlock Text="{Binding Readout.Distance}" Style="{StaticResource MetricText}"/>
+                        <Separator Margin="0,10" Background="#344356"/>
+                        <TextBlock Text="Vehicle orientation" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <UniformGrid Columns="2">
+                            <StackPanel><TextBlock Text="Planar sideslip" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Readout.Slip}" Style="{StaticResource MetricText}"/></StackPanel>
+                            <StackPanel><TextBlock Text="Ghost sideslip" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Readout.GhostSlip}" Style="{StaticResource MetricText}" Foreground="#F2BF75"/></StackPanel>
+                        </UniformGrid>
+                        <render:OrientationDiagram Frame="{Binding Frame}" Height="166" Margin="0,3"/>
+                        <TextBlock Text="White: heading · Green: travel direction" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
+                        <TextBlock Text="Long. / lat. G (estimated)" Style="{StaticResource MutedText}" Margin="0,10,0,0"/>
+                        <TextBlock Text="{Binding Readout.GForce}" FontSize="21" FontWeight="SemiBold"/>
+                        <TextBlock Text="Directions and car symbols are enlarged. Legacy car orientation may be estimated from movement. Margins use AI corridor offsets, not tyre edges or legal track limits."
+                                   TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,10,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <TextBlock Grid.Row="3" Text="Offline analysis · ordinal curvature candidates, not verified apexes or official corner numbering · * lap not verified valid and complete"
+                   Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="2,8,0,0"/>
+    </Grid>
+</Window>

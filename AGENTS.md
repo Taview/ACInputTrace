@@ -1,0 +1,14 @@
+# ACInputTrace engineering rules
+
+These rules apply to the entire repository. The recorder and the desktop viewer are separate applications; their contract is the recorder's CSV format.
+
+- **SRP first.** A type has one clear responsibility and a single reason to change. Keep I/O, domain models, coordinate transforms, numerical analysis, playback state, view models and rendering separate. Split responsibilities, not arbitrary line counts.
+- **DRY and SOLID.** Reuse one implementation of each calculation or invariant. Prefer composition and constructor dependencies when they genuinely improve testability or replaceability. Do not introduce interfaces solely to mirror concrete classes.
+- **KISS / YAGNI.** Use the simplest solution that satisfies the current requirement. No speculative frameworks, repositories, mediator layers, or factories for single implementations.
+- **Names.** Use descriptive PascalCase type/member names and camelCase locals; avoid unclear abbreviations, single-letter names except conventional mathematical indices, and names like Manager, Helper, or Utils that hide responsibility. Make units and coordinate conventions explicit in domain names.
+- **No domain hardcodes.** No specific track, car, lap, session, machine path, or sample rate assumptions in production analysis. Name and centralize algorithm defaults and expose meaningful thresholds through options. Do not turn mathematical constants or presentational spacing into unnecessary configuration.
+- **Core is UI-independent.** No WPF or Windows dependencies in Core. Numerical findings are structured and testable; UI only formats and displays them. Represent missing data explicitly rather than inventing measurements.
+- **Correctness before conclusions.** Validate recorder data, use invariant culture, never interpolate across discontinuities, never silently classify unknown laps as valid, and distinguish AI corridor/curvature candidates from official track limits/apexes. Preserve recorder and existing recordings.
+- **Performance is a feature.** Target smooth 60 FPS playback. Build geometry and expensive analysis off the playback path. Cache retained drawings; do not create a WPF element per sample or scan a full lap every frame. Avoid per-frame LINQ, disk I/O, and unnecessary notifications or allocations. Profile with real sessions before claiming FPS.
+- **Quality gates.** Enable nullable checks. Add meaningful xUnit coverage for algorithms, malformed/missing data and regressions. Run build and tests before claiming success; report the commands and any environmental limits accurately. Do not commit raw personal recordings, secrets, generated build outputs, or machine-specific paths.
+- **Change discipline.** Read the existing code first; keep changes focused and avoid breaking the CSV contract. Do not merge to main or rewrite branch history without permission. Update documentation when changing workflows.
