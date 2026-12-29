@@ -2,6 +2,8 @@
 -- The CSP interface is mocked; install in AC to verify real spline data.
 local opened, published, output = 0, false, nil
 local speed = 0
+local calls = 0
+local logs = {}
 local hasSpline = true
 local side = { x = 4, y = 8 }
 local length = 4.2
@@ -11,7 +13,8 @@ ac = {
     getSim = function() return { trackLengthM = length } end,
     getTrackID = function() return "test_track" end,
     getTrackLayout = function() return "gp" end,
-    trackProgressToWorldCoordinate = function(p) return { x = p * 10, y = 0, z = p * 20 } end,
+    log = function(message) logs[#logs + 1] = message end,
+    trackProgressToWorldCoordinate = function(p) calls = calls + 1; return { x = p * 10, y = 0, z = p * 20 } end,
     getTrackAISplineSides = function() return side end
 }
 
@@ -27,7 +30,7 @@ io.open = function(path, mode)
 end
 os.rename = function(from, to)
     assert(from == to .. ".tmp")
-    assert(to:match("/track_geometry_test_track_gp_%d+_%d+%.csv$"))
+    assert(to:match("/track_geometry_test_track_gp_%d+_%d+%.csv$") or to:match("_s%d+_track_geometry%.csv$"))
     published = true
     return true
 end
@@ -63,6 +66,44 @@ side = { x = -1, y = 8 }
 local suspiciousResult = exporter.export("telemetry")
 assert(suspiciousResult:find("5 suspicious samples", 1, true))
 assert(output:find(",-1.000,8.000", 1, true))
+
+-- Automatic capture is incremental and publishes just once per session.
+length = 130.2
+side = { x = 4, y = 8 }
+local path = "telemetry/session_s0_track_geometry.csv"
+local before = calls
+exporter.updateSession(path, false)
+assert(calls == before)
+hasSpline = false
+exporter.updateSession(path, true)
+assert(calls == before)
+hasSpline = true
+exporter.updateSession(path, true)
+assert(calls == before + 64 and opened == 2)
+exporter.updateSession(path, true)
+assert(calls == before + 128 and opened == 2)
+exporter.updateSession(path, true)
+assert(calls == before + 131 and opened == 3)
+exporter.updateSession(path, true)
+assert(calls == before + 131 and opened == 3)
+path = "telemetry/session_s1_track_geometry.csv"
+exporter.updateSession(path, true)
+exporter.updateSession(path, false)
+assert(opened == 3)
+exporter.updateSession(path, true)
+exporter.updateSession(path, true)
+exporter.updateSession(path, true)
+assert(opened == 4)
+-- Failure must not break recording or repeatedly log every frame.
+path = "telemetry/session_s2_track_geometry.csv"
+side = { x = 0/0, y = 8 }
+local previousLogs = #logs
+exporter.updateSession(path, true)
+exporter.updateSession(path, true)
+assert(#logs == previousLogs + 1 and opened == 4)
+assert(loadfile("src/ACInputTrace.lua"))
+assert(loadfile("src/telemetry.lua"))
+assert(loadfile("src/settings.lua"))
 
 io.open, os.rename, os.remove = originalOpen, originalRename, originalRemove
 print("Track geometry tests passed")

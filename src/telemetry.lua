@@ -8,6 +8,7 @@ local sim = ac.getSim()
 
 local currentLap = nil
 local sessionIndex = nil
+local geometryPath = nil
 local resetCounter = nil
 local valid = true
 local complete = false
@@ -140,6 +141,9 @@ function telemetry.updateLapState(car)
         or car.lapCount < currentLap then
 
         currentLap = car.lapCount
+        if sessionIndex ~= sim.currentSessionIndex then
+            geometryPath = string.format("%s_s%d_track_geometry.csv", prefix, sim.currentSessionIndex)
+        end
         sessionIndex = sim.currentSessionIndex
         resetCounter = car.resetCounter
         rows = {}
@@ -161,6 +165,10 @@ function telemetry.updateLapState(car)
     end
 
     valid = valid and car.isLapValid
+end
+
+function telemetry.geometryPath()
+    return geometryPath
 end
 
 function telemetry.record(car, time)

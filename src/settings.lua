@@ -42,8 +42,8 @@ function settings.draw()
     if changed then storage.retention = math.floor(value) end
     ui.text("0 = unlimited. Cleanup after next successful export.")
     ui.separator()
-    ui.text("Track geometry (experimental; stop the car first)")
-    if ui.button("Export track geometry") then
+    ui.text("Track geometry (automatic per recording session)")
+    if ui.button("Export track geometry manually (stationary)") then
         local ok, result = pcall(trackGeometry.export, settings.directory)
         geometryStatus = ok and result or ("Geometry export failed: " .. tostring(result))
         ac.log(geometryStatus)

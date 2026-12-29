@@ -46,9 +46,9 @@ Lap CSV files and session results are written to `apps/lua/ACInputTrace/telemetr
 
 Open the native settings panel from the overlay title bar. Recording is enabled by default; disabling it leaves the live graph running. Re-enabling waits for the next lap boundary. Retention defaults to 100 lap files across all sessions, cars and tracks; 0 disables cleanup. Cleanup runs after successful lap export, removes oldest recognized lap files and preserves results CSVs. The settings panel also opens the telemetry folder and local viewer.
 
-## Experimental track geometry export
+## Automatic track geometry export
 
-While stationary in a loaded session, open the settings panel and select **Export track geometry**. The app writes `track_geometry_<track>_<layout>_<timestamp>.csv` to the same telemetry folder and reports sample count, minimum/maximum summed width and suspicious offsets. The lap recorder and its CSV format are unchanged. Retention does not remove geometry exports.
+With telemetry recording enabled, the app automatically captures geometry once per recorded session, writing `<lap-file-prefix>_s<session>_track_geometry.csv` alongside the lap CSVs. It starts when the session and AI spline are available, even before the first completed lap. A manual export remains available in settings while stationary: `track_geometry_<track>_<layout>_<timestamp>.csv`. Both report sample count, minimum/maximum summed width and suspicious offsets in the log. The lap CSV format is unchanged. Retention does not remove geometry exports.
 
 The CSV contains:
 
@@ -58,11 +58,11 @@ The CSV contains:
 | x, y, z | Spline world coordinates (m) |
 | side_x_m, side_y_m | Raw components returned by CSP's `ac.getTrackAISplineSides(progress)` |
 
-Sampling is approximately one metre of normalized reference-spline distance per row. The offsets are deliberately kept in CSP's native order pending validation against a real circuit. The sum of both offsets is the nominal AI corridor width. Negative offsets or nonpositive widths are preserved for investigation and counted as suspicious; nonfinite results abort the export.
+Sampling is approximately one metre of normalized reference-spline distance per row. The offsets are stored in CSP's native order. The sum of both offsets is the nominal AI corridor width. Negative offsets or nonpositive widths are preserved for investigation and counted as suspicious; nonfinite results abort the export.
 
-This is an experimental AI driving corridor, **not verified legal track limits or exact painted edges**. The reference line is not necessarily the centreline. To reconstruct the two sides in X/Z, the [CSP DynamicReturn app](https://github.com/ac-custom-shaders-patch/app-csp-defaults/blob/7b9a279919ecc44cf0903dbb30547c53d03a2561/DynamicReturn/DynamicReturn.lua) demonstrates the offset convention: the first component is applied along the cross product of the backward spline tangent and world down; the second in the opposite direction. Validate the first export against recorded laps and known track features before using the corridor for diagnostics.
+This is an experimental AI driving corridor, **not verified legal track limits or exact painted edges**. The reference line is not necessarily the centreline. For the validated Red Bull Ring GP export, use the normalized forward spline tangent (tx, tz), its X/Z normal n = (-tz, tx), and spline position C. The two sides are C - n * side_x_m and C + n * side_y_m respectively. Validate the convention against recorded laps and known track features for other layouts before using the corridor for diagnostics.
 
-No geometry sampling occurs during normal 60 Hz recording. Export is manual, independent of lap completion, and available even with recording disabled. If CSP does not expose the required API, the settings panel reports an error without interrupting the recorder.
+Automatic collection is limited to 64 spline samples per app update, outside the 60 Hz telemetry sampling gate, then publishes a completed CSV in one write. Disabling recording or changing session discards unfinished collection. Manual export is independent of lap completion and available with recording disabled. Errors are logged without interrupting the recorder. Automatic failures are not retried until the session identifier changes.
 
 ## CSV format
 
