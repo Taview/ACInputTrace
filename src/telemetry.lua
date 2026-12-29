@@ -9,6 +9,7 @@ local sim = ac.getSim()
 local currentLap = nil
 local sessionIndex = nil
 local geometryPath = nil
+local metadataWritten = false
 local resetCounter = nil
 local valid = true
 local complete = false
@@ -39,7 +40,10 @@ local header = table.concat({
     "rpm",
     "x",
     "y",
-    "z"
+    "z",
+    "look_x", "look_y", "look_z",
+    "velocity_x", "velocity_y", "velocity_z",
+    "up_x", "up_y", "up_z"
 }, ",") .. "\n"
 
 local function formatLapTime(ms)
@@ -126,6 +130,29 @@ local function saveLap(car)
     if not ok then ac.log("Retention failed: " .. tostring(err)) end
 end
 
+-- Store a small session descriptor once, independent of lap completion.
+local function saveSessionMetadata()
+    local path = string.format("%s_s%d_session.csv", prefix, sessionIndex)
+    local file, err = io.open(path .. ".tmp", "w")
+    if not file then error(err) end
+    local layout = ac.getTrackLayout and ac.getTrackLayout() or ""
+    local row = string.format("%s,%d,%s,%s,%s,%.3f\n",
+        sessionId, sessionIndex, safeName(ac.getCarID(0)), safeName(ac.getTrackID()),
+        safeName(layout or ""), sim.trackLengthM)
+    local written, writeError = file:write(
+        "recorded_at,session,car_id,track_id,layout,track_length_m\n", row)
+    local closed, closeError = file:close()
+    if not written or not closed then
+        os.remove(path .. ".tmp")
+        error(writeError or closeError)
+    end
+    local renamed, renameError = os.rename(path .. ".tmp", path)
+    if not renamed then
+        os.remove(path .. ".tmp")
+        error(renameError)
+    end
+end
+
 function telemetry.updateLapState(car)
     local recording = settings.recording()
     if recording ~= wasRecording then
@@ -143,6 +170,7 @@ function telemetry.updateLapState(car)
         currentLap = car.lapCount
         if sessionIndex ~= sim.currentSessionIndex then
             geometryPath = string.format("%s_s%d_track_geometry.csv", prefix, sim.currentSessionIndex)
+            metadataWritten = false
         end
         sessionIndex = sim.currentSessionIndex
         resetCounter = car.resetCounter
@@ -165,10 +193,21 @@ function telemetry.updateLapState(car)
     end
 
     valid = valid and car.isLapValid
+    if recording and not metadataWritten then
+        metadataWritten = true
+        local ok, err = pcall(saveSessionMetadata)
+        if not ok then ac.log("Session metadata export failed: " .. tostring(err)) end
+    end
 end
 
 function telemetry.geometryPath()
     return geometryPath
+end
+
+-- Store raw CSP world-space vectors, leaving unsupported data empty (not zero).
+local function vectorCSV(v)
+    if not v then return ",,," end
+    return string.format(",%.6f,%.6f,%.6f", v.x, v.y, v.z)
 end
 
 function telemetry.record(car, time)
@@ -197,7 +236,9 @@ function telemetry.record(car, time)
         position.x,
         position.y,
         position.z
-    )
+    ) .. vectorCSV(car.look)
+      .. vectorCSV(car.velocity)
+      .. vectorCSV(car.up)
 end
 
 ac.log("Telemetry recorder initialized")

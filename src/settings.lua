@@ -56,6 +56,11 @@ function settings.draw()
         local viewer = ac.getFolder(ac.FolderID.Root) .. "/apps/lua/ACInputTrace/telemetry_viewer.html"
         launch(windows .. "\\System32\\rundll32.exe", { "url.dll,FileProtocolHandler", (viewer:gsub("/", "\\")) })
     end
+    if ui.button("Open session replay") then
+        local viewer = ac.getFolder(ac.FolderID.Root) .. "/apps/lua/ACInputTrace/session_replay.html"
+        launch(windows .. "\\System32\\rundll32.exe", { "url.dll,FileProtocolHandler", (viewer:gsub("/", "\\")) })
+    end
 end
 
 return settings
+

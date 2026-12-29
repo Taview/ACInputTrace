@@ -19,6 +19,7 @@ ACInputTrace/
     track_geometry.lua
     settings.lua
     telemetry_viewer.html
+    session_replay.html
     icon.png
   install.cmd
   uninstall.cmd
@@ -34,7 +35,7 @@ Close Assetto Corsa before installing or updating. Clone or download this reposi
 install.cmd "E:\SteamApp\steamapps\common\assettocorsa"
 ```
 
-Without an argument the script prompts for the installation directory. Press Enter to use `E:\SteamApp\steamapps\common\assettocorsa` (the current script default; enter your own path if different). The script checks for `acs.exe` and copies and verifies the seven application files to `apps/lua/ACInputTrace/`. Run it again to update. The installer creates `telemetry/` and retains existing recordings.
+Without an argument the script prompts for the installation directory. Press Enter to use `E:\SteamApp\steamapps\common\assettocorsa` (the current script default; enter your own path if different). The script checks for `acs.exe` and copies and verifies the eight application files to `apps/lua/ACInputTrace/`. Run it again to update. The installer creates `telemetry/` and retains existing recordings.
 
 ## Usage
 
@@ -42,13 +43,21 @@ Enable the Lua app in CSP/Assetto Corsa as needed and open ACInputTrace from the
 
 Lap CSV files and session results are written to `apps/lua/ACInputTrace/telemetry/` when laps finish. Open `telemetry_viewer.html` in your browser and drag one or more lap CSV files into it. Click the track to inspect a section, adjust the selection width and compare laps. The viewer works locally and does not upload data. Track percentages are used instead of verified corner numbering.
 
+## Session replay and corner analysis
+
+Open **Open session replay** in settings and select the telemetry folder or individual lap, results and geometry CSVs. Recordings are grouped by recorder session ID. New sessions also record a small `<prefix>_s<session>_session.csv` descriptor containing timestamp, car ID, track ID, layout and nominal track length; geometry is paired automatically by exact session prefix. Older recordings can use a single matching manual track export (layout must be verified). Imported files remain in memory in the browser tab; the session name can be kept locally when browser storage is available. The classic viewer remains available.
+
+The replay uses world positions and CSP forward and velocity vectors when present; legacy recordings estimate orientation from motion and do not display sideslip or G. G is a smoothed kinematic estimate obtained by differentiating planar velocity, not a simulator G sensor. Curvature sections are generated from the midpoint of the AI corridor, with entry and exit gates and peak-curvature markers. These are candidate sections, not official turn names or verified apexes. The detector currently does not join a corner across the start/finish seam.
+
+Section timing compares interpolated gate crossings on recorded time, and the fastest valid completed lap provides a selectable corner reference. Invalid, partial and unclassified laps are excluded from reference ranking. Brake onset and throttle pickup use a sustained input threshold (0.10 s). These deterministic measurements identify differences, not causal conclusions about grip or driver errors.
+
 ## Settings
 
 Open the native settings panel from the overlay title bar. Recording is enabled by default; disabling it leaves the live graph running. Re-enabling waits for the next lap boundary. Retention defaults to 100 lap files across all sessions, cars and tracks; 0 disables cleanup. Cleanup runs after successful lap export, removes oldest recognized lap files and preserves results CSVs. The settings panel also opens the telemetry folder and local viewer.
 
 ## Automatic track geometry export
 
-With telemetry recording enabled, the app automatically captures geometry once per recorded session, writing `<lap-file-prefix>_s<session>_track_geometry.csv` alongside the lap CSVs. It starts when the session and AI spline are available, even before the first completed lap. A manual export remains available in settings while stationary: `track_geometry_<track>_<layout>_<timestamp>.csv`. Both report sample count, minimum/maximum summed width and suspicious offsets in the log. The lap CSV format is unchanged. Retention does not remove geometry exports.
+With telemetry recording enabled, the app automatically captures geometry once per recorded session, writing `<lap-file-prefix>_s<session>_track_geometry.csv` alongside the lap CSVs. It starts when the session and AI spline are available, even before the first completed lap. A manual export remains available in settings while stationary: `track_geometry_<track>_<layout>_<timestamp>.csv`. Both report sample count, minimum/maximum summed width and suspicious offsets in the log. The geometry CSV format is unchanged. Retention does not remove geometry exports.
 
 The CSV contains:
 
@@ -77,7 +86,10 @@ Automatic collection is limited to 64 spline samples per app update, outside the
 | brake, throttle | Percent |
 | steering | Signed steering angle (degrees) |
 | gear, rpm | Gear and engine RPM |
-| x, y, z | World coordinates |
+| x, y, z | World coordinates (m) |
+| look_x, look_y, look_z | CSP forward vector, world coordinates |
+| velocity_x, velocity_y, velocity_z | CSP world velocity (m/s) |
+| up_x, up_y, up_z | CSP up vector, world coordinates |
 
 Results CSV: session, lap, lap_time (HH:mm:ss.fff; older files use seconds), valid, complete, samples. The initial recorded lap can be partial. A lap file is saved at the lap transition, not continuously.
 
@@ -89,4 +101,5 @@ Close Assetto Corsa and run:
 uninstall.cmd "E:\SteamApp\steamapps\common\assettocorsa"
 ```
 
-Only the seven known application files are removed. The telemetry directory, CSV files and other files are preserved. The application directory remains in place.
+Only the eight known application files are removed. The telemetry directory, CSV files and other files are preserved. The application directory remains in place.
+
