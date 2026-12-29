@@ -41,10 +41,27 @@ function detectCorners(points,nominalLength){
    return Math.atan2(ax*bz-az*bx,ax*bx+az*bz)/(w*ds);
  });
  const k=curv.map((_,i)=>{let v=0;for(let j=-smooth;j<=smooth;j++)v+=curv[(i+j+n)%n];return v/(2*smooth+1)});
- const lobes=[];let sign=0,start=0;for(let i=0;i<=n;i++){let g=i<n&&Math.abs(k[i])>=.0035?Math.sign(k[i]):0;
-  if(g!==sign){if(sign&&i-start>=12/ds){let sum=0,peak=start;for(let j=start;j<i;j++){sum+=k[j]*ds;if(Math.abs(k[j])>Math.abs(k[peak]))peak=j}if(Math.abs(sum)>Math.PI/20)lobes.push({start,end:i-1,peak,sign,angle:sum*180/Math.PI})}start=i;sign=g}
+ // First pass preserves established braking-corner analysis gates.
+ function lobesAbove(threshold,minAngle){
+  const lobes=[];let sign=0,start=0;for(let i=0;i<=n;i++){let g=i<n&&Math.abs(k[i])>=threshold?Math.sign(k[i]):0;
+   if(g!==sign){if(sign&&i-start>=12/ds){let sum=0,peak=start;for(let j=start;j<i;j++){sum+=k[j]*ds;if(Math.abs(k[j])>Math.abs(k[peak]))peak=j}if(Math.abs(sum)>minAngle*Math.PI/180)lobes.push({start,end:i-1,peak,sign,angle:sum*180/Math.PI})}start=i;sign=g}
+  }
+  return lobes;
  }
- return lobes.map((c,i)=>{let prev=lobes[i-1],next=lobes[i+1],lo=Math.max(0,c.start-150/ds,prev?(prev.end+c.start)/2:0),hi=Math.min(n-1,c.end+100/ds,next?(c.end+next.start)/2:n-1);return ['C'+(i+1),lo/n,hi/n,c.peak/n,c.start/n,c.end/n,c.angle]});
+ const primary=lobesAbove(.0035,9);
+ const gates=primary.map((c,i)=>{let prev=primary[i-1],next=primary[i+1];return {...c,lo:Math.max(0,c.start-150/ds,prev?(prev.end+c.start)/2:0),hi:Math.min(n-1,c.end+100/ds,next?(c.end+next.start)/2:n-1)}});
+ // Second pass recognizes long, shallow bends independently of peak curvature.
+ // Only add bends whose cores fit between existing gates, so existing sector
+ // timing and corner references remain comparable between viewer versions.
+ for(let c of lobesAbove(.001,15)){
+  if(primary.some(p=>c.start<=p.end&&c.end>=p.start))continue;
+  if(gates.some(g=>c.start<g.hi&&c.end>g.lo))continue;
+  let left=0,right=n-1;
+  for(let g of gates){if(g.hi<=c.start)left=Math.max(left,g.hi);if(g.lo>=c.end)right=Math.min(right,g.lo)}
+  gates.push({...c,lo:Math.max(left,c.start-150/ds),hi:Math.min(right,c.end+100/ds)});
+ }
+ gates.sort((a,b)=>a.peak-b.peak);
+ return gates.map((c,i)=>['C'+(i+1),c.lo/n,c.hi/n,c.peak/n,c.start/n,c.end/n,c.angle]);
 }
 const analysisCache=new Map;
 function exactProgress(l,p){let a=l.ordered;return a.length>1&&p>=a[0].p&&p<=a.at(-1).p?atProgress(l,p):null}
@@ -161,7 +178,7 @@ function loadSession(data){
  edges=makeEdges();L=path(edges.map(r=>r.left),true);R=path(edges.map(r=>r.right),true);C=path(track,true);road=new Path2D;road.addPath(L);road.addPath(R);fullBounds=bounds(edges.flatMap(r=>[r.left,r.right]));
  zones=[['All',0,1],...detectCorners(edges.map(e=>[(e.left[0]+e.right[0])/2,(e.left[1]+e.right[1])/2]),length)];
  // Human-friendly labels only for the validated demo layout and expected detector result.
- if(data.layout==='Red Bull Ring GP'&&zones.length===10){let labels=['T1','T3','T4','T5','T6','T7','T8','T9','T10'];zones.slice(1).forEach((z,i)=>z[0]=labels[i])}
+ if(data.layout==='Red Bull Ring GP'&&zones.length===11){zones.slice(1).forEach((z,i)=>z[0]='T'+(i+1))}
  let valid=lapIds.filter(eligible).sort((a,b)=>(lapMeta[a].seconds??parseTime(lapMeta[a].time))-(lapMeta[b].seconds??parseTime(lapMeta[b].time)));
  selected=valid[0]??lapIds[0];ghost=valid[1]??0;position=0;zoneIndex=0;view={zoom:1,x:0,z:0};$('zoom').value=1;$('follow').checked=false;staticKey='';chartKey='';
  $('sessionSubtitle').textContent=data.name;$('sessionName').value=savedName(data.id);

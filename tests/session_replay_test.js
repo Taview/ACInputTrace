@@ -15,6 +15,18 @@ const els=new Map;for(const m of html.matchAll(/id="([^"]+)"/g))els.set(m[1],new
 els.get('data').textContent='null';els.get('sync').value='distance';els.get('showInvalid').checked=true;els.get('rate').value=1;
 const context=vm.createContext({console,Path2D,document:{getElementById:id=>els.get(id),createElement:()=>new E(),addEventListener(){}},devicePixelRatio:1,ResizeObserver:class{observe(){}},requestAnimationFrame:()=>{},assert});
 vm.runInContext(code,context);
+// A shallow sustained deflection between strong bends must be detected and
+// numbered in progress order instead of disappearing below the primary threshold.
+vm.runInContext(`
+ let x=0,z=0,a=0;const points=[];
+ for(let i=0;i<2000;i++){
+   let k=i>=250&&i<300?.025:i>=800&&i<1000?.0018:i>=1350&&i<1410?.025:0;
+   a+=k;x+=Math.cos(a);z+=Math.sin(a);points.push([x,z]);
+ }
+ let detected=detectCorners(points,2000);
+ assert.ok(detected.some(c=>c[3]*2000>=800&&c[3]*2000<=1000), 'shallow kink missing');
+ assert.ok(detected.every((c,i)=>c[0]==='C'+(i+1)&&(i===0||c[3]>detected[i-1][3])));
+ `,context);
 const track=Array.from({length:600},(_,i)=>{let a=i/600*Math.PI*2;return [i/600,95*Math.cos(a),95*Math.sin(a),5,5]});
 const prefix='20261230_010000_test_car_test_track',id=prefix+'_s0';
 const file=(name,text)=>({name,text:async()=>text});
