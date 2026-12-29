@@ -16,6 +16,7 @@ ACInputTrace/
     manifest.ini
     ACInputTrace.lua
     telemetry.lua
+    track_geometry.lua
     settings.lua
     telemetry_viewer.html
     icon.png
@@ -33,7 +34,7 @@ Close Assetto Corsa before installing or updating. Clone or download this reposi
 install.cmd "E:\SteamApp\steamapps\common\assettocorsa"
 ```
 
-Without an argument the script prompts for the installation directory. Press Enter to use `E:\SteamApp\steamapps\common\assettocorsa` (the current script default; enter your own path if different). The script checks for `acs.exe` and copies and verifies the six application files to `apps/lua/ACInputTrace/`. Run it again to update. The installer creates `telemetry/` and retains existing recordings.
+Without an argument the script prompts for the installation directory. Press Enter to use `E:\SteamApp\steamapps\common\assettocorsa` (the current script default; enter your own path if different). The script checks for `acs.exe` and copies and verifies the seven application files to `apps/lua/ACInputTrace/`. Run it again to update. The installer creates `telemetry/` and retains existing recordings.
 
 ## Usage
 
@@ -44,6 +45,24 @@ Lap CSV files and session results are written to `apps/lua/ACInputTrace/telemetr
 ## Settings
 
 Open the native settings panel from the overlay title bar. Recording is enabled by default; disabling it leaves the live graph running. Re-enabling waits for the next lap boundary. Retention defaults to 100 lap files across all sessions, cars and tracks; 0 disables cleanup. Cleanup runs after successful lap export, removes oldest recognized lap files and preserves results CSVs. The settings panel also opens the telemetry folder and local viewer.
+
+## Experimental track geometry export
+
+While stationary in a loaded session, open the settings panel and select **Export track geometry**. The app writes `track_geometry_<track>_<layout>_<timestamp>.csv` to the same telemetry folder and reports sample count, minimum/maximum summed width and suspicious offsets. The lap recorder and its CSV format are unchanged. Retention does not remove geometry exports.
+
+The CSV contains:
+
+| Field | Meaning |
+|---|---|
+| progress | Normalized AI spline progress (0 inclusive, 1 exclusive) |
+| x, y, z | Spline world coordinates (m) |
+| side_x_m, side_y_m | Raw components returned by CSP's `ac.getTrackAISplineSides(progress)` |
+
+Sampling is approximately one metre of normalized reference-spline distance per row. The offsets are deliberately kept in CSP's native order pending validation against a real circuit. The sum of both offsets is the nominal AI corridor width. Negative offsets or nonpositive widths are preserved for investigation and counted as suspicious; nonfinite results abort the export.
+
+This is an experimental AI driving corridor, **not verified legal track limits or exact painted edges**. The reference line is not necessarily the centreline. To reconstruct the two sides in X/Z, the [CSP DynamicReturn app](https://github.com/ac-custom-shaders-patch/app-csp-defaults/blob/7b9a279919ecc44cf0903dbb30547c53d03a2561/DynamicReturn/DynamicReturn.lua) demonstrates the offset convention: the first component is applied along the cross product of the backward spline tangent and world down; the second in the opposite direction. Validate the first export against recorded laps and known track features before using the corridor for diagnostics.
+
+No geometry sampling occurs during normal 60 Hz recording. Export is manual, independent of lap completion, and available even with recording disabled. If CSP does not expose the required API, the settings panel reports an error without interrupting the recorder.
 
 ## CSV format
 
@@ -70,4 +89,4 @@ Close Assetto Corsa and run:
 uninstall.cmd "E:\SteamApp\steamapps\common\assettocorsa"
 ```
 
-Only the six known application files are removed. The telemetry directory, CSV files and other files are preserved. The application directory remains in place.
+Only the seven known application files are removed. The telemetry directory, CSV files and other files are preserved. The application directory remains in place.

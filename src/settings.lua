@@ -1,4 +1,6 @@
 local settings = {}
+local trackGeometry = require("track_geometry")
+local geometryStatus = nil
 local storage = ac.storage({ recording = true, retention = 100, showBrake = true, showThrottle = true, showSteering = true }, "ACInputTrace")
 settings.directory = ac.getFolder(ac.FolderID.Root) .. "/apps/lua/ACInputTrace/telemetry"
 
@@ -39,6 +41,14 @@ function settings.draw()
     local value, changed = ui.slider("Keep last N laps", settings.retention(), 0, 1000, "%.0f", true)
     if changed then storage.retention = math.floor(value) end
     ui.text("0 = unlimited. Cleanup after next successful export.")
+    ui.separator()
+    ui.text("Track geometry (experimental; stop the car first)")
+    if ui.button("Export track geometry") then
+        local ok, result = pcall(trackGeometry.export, settings.directory)
+        geometryStatus = ok and result or ("Geometry export failed: " .. tostring(result))
+        ac.log(geometryStatus)
+    end
+    if geometryStatus then ui.textWrapped(geometryStatus) end
     if ui.button("Browse telemetry folder") then
         launch(windows .. "\\System32\\rundll32.exe", { "url.dll,FileProtocolHandler", (settings.directory:gsub("/", "\\")) })
     end
