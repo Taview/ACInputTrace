@@ -1,7 +1,7 @@
 // Run with Node.js from the repository root. Tests application state and pure
 // analysis in a DOM/canvas stub; not a browser rendering or FPS benchmark.
 const {readFileSync}=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const html=readFileSync('src/session_replay.html','utf8');
+const html=readFileSync('src/telemetry_viewer.html','utf8');
 const code=html.match(/<script>\s*'use strict';([\s\S]*?)<\/script>/)[1];
 class E {
  constructor(){this.children=[];this.style={};this.dataset={};this.textContent='';this.value='';this.checked=false;this.hidden=false;this.classList={add(){},toggle(){}}}
@@ -12,7 +12,7 @@ class E {
 }
 class Path2D {moveTo(){} lineTo(){} closePath(){} addPath(){}}
 const els=new Map;for(const m of html.matchAll(/id="([^"]+)"/g))els.set(m[1],new E());
-els.get('data').textContent='null';els.get('sync').value='distance';els.get('showInvalid').checked=true;els.get('rate').value=1;
+els.get('data').textContent='null';els.get('sync').value='distance';els.get('showInvalid').checked=true;els.get('rate').value=1;els.get('headingVectors').checked=true;
 const context=vm.createContext({console,Path2D,document:{getElementById:id=>els.get(id),createElement:()=>new E(),addEventListener(){}},devicePixelRatio:1,ResizeObserver:class{observe(){}},requestAnimationFrame:()=>{},assert});
 vm.runInContext(code,context);
 // A shallow sustained deflection between strong bends must be detected and
@@ -39,9 +39,15 @@ context.testFiles=[file(id+'_track_geometry.csv','progress,x,z,side_x_m,side_y_m
  assert.equal(lapIds.length,3); assert.equal(selected,2);assert.equal(zones.length,2);
  selectZone(1);assert.equal(fastestSection(1).id,2);assert.equal($('cornerRows').children.length,3);
  selectLap(1);assert.equal(zoneIndex,1);assert.ok($('slip').textContent!=='—');
+ assert.ok(Math.abs(slipAngle({hx:0,hz:1,vx:1,vz:10})+5.710593)<.00001);
+ assert.ok(Number.isNaN(slipAngle({hx:0,hz:1,vx:0,vz:0})));
+ assert.ok(Number.isNaN(slipAngle({hx:NaN,hz:NaN,vx:1,vz:10})));
+ assert.equal($('peakSlip').disabled,false);$('peakSlip').onclick();assert.equal($('follow').checked,true);assert.equal(position,peakEvent.sample.t);
+ assert.equal($('orientationAngle').textContent,'-5.7°');assert.equal($('orientationInset').hidden,false);
+ $('headingVectors').checked=false;render();assert.equal($('orientationInset').hidden,true);$('headingVectors').checked=true;render();
  assert.ok($('seek').max>=$('seek').min);assert.ok(getSection(1,1).time>getSection(2,1).time);
  $('showInvalid').checked=false;updateAnalysis();assert.equal($('cornerRows').children.length,2);
- $('bestCorner').onclick();assert.equal(ghost,2);selectLap(2);assert.equal($('slip').textContent,'—');
+ $('bestCorner').onclick();assert.equal(ghost,2);selectLap(2);assert.equal($('slip').textContent,'—');assert.equal($('peakSlip').disabled,true);assert.equal($('orientationAngle').textContent,'—');
  assert.equal(raw.length,600);assert.ok(raw.name.includes('test_car'));
  `,context);
  console.log('Session replay tests passed');
