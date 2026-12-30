@@ -95,7 +95,7 @@ public sealed class AnalysisTests
     {
         var selected = Lap(1, 10);
         var ghost = Lap(2, 8);
-        var session = new RecordingSession(new("test", null, "car", "track", "layout"), Circle(), "test",
+        var session = new RecordingSession(new("test", null, "car", "track", "layout"), Circle(), TrackGeometrySource.SessionMatched,
             [selected, ghost], [TrackSection.FullCircuit]);
         var replay = new ReplayTimeline(session, selected, ghost, TrackSection.FullCircuit, new(Options));
         var distance = replay.FrameAt(5, GhostSynchronization.Distance);
@@ -114,7 +114,7 @@ public sealed class AnalysisTests
         var invalid = Lap(2, 8, valid: false);
         var unknown = Lap(3, 7, valid: null);
         var partial = Lap(4, 6, complete: false);
-        var session = new RecordingSession(new("test", null, "", "", ""), Circle(), "", [invalid, unknown, partial, valid], []);
+        var session = new RecordingSession(new("test", null, "", "", ""), Circle(), TrackGeometrySource.SessionMatched, [invalid, unknown, partial, valid], []);
         Assert.Same(valid, session.BestLap);
     }
 }

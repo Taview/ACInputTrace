@@ -1,3 +1,4 @@
+using ACInputTrace.Viewer.Presentation;
 using ACInputTrace.Viewer.Resources;
 using CommunityToolkit.Mvvm.Input;
 using System.Windows;
@@ -174,7 +175,7 @@ public sealed class TrackMap : LayeredDrawingSurface
             mapLabels.Add((track.Points[0].Center, RenderPalette.FormatText(UiText.StartFinish, labelPixelsPerDip)));
             foreach (var candidate in timeline.Session.Sections)
                 if (candidate.CurvaturePeakProgress is { } progress)
-                    mapLabels.Add((track.AtProgress(progress).Center, RenderPalette.FormatText(candidate.Name, labelPixelsPerDip)));
+                    mapLabels.Add((track.AtProgress(progress).Center, RenderPalette.FormatText(SectionDisplay.Name(candidate), labelPixelsPerDip)));
         }
         else
         {

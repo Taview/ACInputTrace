@@ -95,5 +95,5 @@ public sealed class SessionAnalysisTests
     private static SessionAnalysis Analyze(RecordingSession session) => new SessionAnalyzer(new(Options)).Analyze(session);
 
     private static RecordingSession Session(IReadOnlyList<TelemetryLap> laps) =>
-        new(new("test", null, "car", "track", "layout"), Circle(), "test", laps, [TrackSection.FullCircuit, Corner]);
+        new(new("test", null, "car", "track", "layout"), Circle(), TrackGeometrySource.SessionMatched, laps, [TrackSection.FullCircuit, Corner]);
 }

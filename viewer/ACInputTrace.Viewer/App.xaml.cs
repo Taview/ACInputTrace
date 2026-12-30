@@ -24,10 +24,10 @@ public partial class App : Application
             "ACInputTrace", "settings.json");
         import = new(new SessionImporter(options), new SessionAnalyzer(sectionAnalyzer),
             new ViewerSettingsStore(settingsPath), new ViewerDialogs());
-        var viewer = new ViewerViewModel(import, new MotionAnalyzer(options), sectionAnalyzer,
+        var viewer = new ViewerViewModel(import, new ReplayViewModel(new MotionAnalyzer(options)), new CornerAnalysisViewModel(sectionAnalyzer),
             new GhostReferenceSelector(new GhostCompatibility(options)));
         MainWindow = new MainWindow { DataContext = viewer };
-        clock = new(viewer.Tick);
+        clock = new(viewer.Replay.Tick);
         MainWindow.Show();
         await import.RestoreAsync(lifetime.Token);
     }

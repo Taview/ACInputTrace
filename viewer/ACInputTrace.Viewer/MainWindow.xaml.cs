@@ -24,9 +24,9 @@ public partial class MainWindow : Window
             Keyboard.FocusedElement is Selector or RangeBase or ButtonBase or TextBox) return;
         ICommand? command = e.Key switch
         {
-            Key.Space => viewModel.TogglePlaybackCommand,
-            Key.Left => viewModel.PreviousSampleCommand,
-            Key.Right => viewModel.NextSampleCommand,
+            Key.Space => viewModel.Replay.TogglePlaybackCommand,
+            Key.Left => viewModel.Replay.PreviousSampleCommand,
+            Key.Right => viewModel.Replay.NextSampleCommand,
             _ => null
         };
         if (command?.CanExecute(null) != true) return;

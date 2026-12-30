@@ -39,11 +39,11 @@ public sealed partial class SessionImporter(AnalysisOptions options)
                 var descriptor = descriptorPath is null ? null : RecordingReader.ReadDescriptor(descriptorPath, group.Key);
                 var identity = descriptor?.Identity ?? LegacyIdentity(group.Key, prefix);
                 var geometryPath = byName.GetValueOrDefault(group.Key + "_track_geometry.csv");
-                var geometryDescription = "Session-matched AI corridor";
+                var geometrySource = TrackGeometrySource.SessionMatched;
                 if (geometryPath is null)
                 {
                     geometryPath = FindLegacyGeometry(files, prefix, descriptor?.Identity);
-                    geometryDescription = "Legacy manual AI corridor; layout pairing unverified";
+                    geometrySource = TrackGeometrySource.LegacyManual;
                 }
                 if (geometryPath is null)
                 {
@@ -93,7 +93,7 @@ public sealed partial class SessionImporter(AnalysisOptions options)
 
                 if (laps.Count == 0) continue;
                 var sections = new CornerDetector(options).Detect(track);
-                sessions.Add(new(identity, track, geometryDescription, Array.AsReadOnly(laps.OrderBy(lap => lap.Number).ToArray()), sections));
+                sessions.Add(new(identity, track, geometrySource, Array.AsReadOnly(laps.OrderBy(lap => lap.Number).ToArray()), sections));
             }
             catch (Exception exception) when (IsInputError(exception))
             {

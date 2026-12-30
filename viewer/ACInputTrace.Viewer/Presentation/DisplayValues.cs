@@ -11,21 +11,34 @@ public sealed record LapChoice(TelemetryLap Lap)
     public string ShortLabel => $"L{Lap.Number}{(Lap.Result.IsReferenceEligible ? "" : "*")}";
 }
 
-public sealed record SectionRow(string Lap, string Time, string Delta, string Entry, string Minimum,
-    string Exit, string BrakeOnset, string PeakBrake, string BrakeAtMarker, string ThrottlePickup)
+/// <summary>Preserves numeric values for sorting; display formatting never determines order.</summary>
+public sealed record SectionRow(TelemetryLap Recording, SectionMetrics? Measurement,
+    SectionMetrics? Reference, double TrackLengthMeters, double EntryProgress)
 {
-    public static SectionRow From(TelemetryLap lap, SectionMetrics? metrics, SectionMetrics? best, double length)
-    {
-        if (metrics is null) return new(new LapChoice(lap).ShortLabel, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable);
-        return new(new LapChoice(lap).ShortLabel, $"{metrics.DurationSeconds:F3}",
-            best is null ? UiText.NotAvailable : FormatSigned(metrics.DurationSeconds - best.DurationSeconds, "0.000"),
-            $"{metrics.EntrySpeedKph:F1}", $"{metrics.MinimumSpeedKph:F1}", $"{metrics.ExitSpeedKph:F1}",
-            metrics.BrakingAtEntry ? UiText.AtEntry : Format(metrics.BrakeOnsetProgress * length, "F1"),
-            $"{metrics.PeakBrakePercent:F1}", $"{metrics.BrakeAtPeakPercent:F1}", Format(metrics.ThrottlePickupProgress * length, "F1"));
-    }
+    public int LapNumber => Recording.Number;
+    public double? DurationSeconds => Measurement?.DurationSeconds;
+    public double? DeltaSeconds => Measurement?.DurationSeconds - Reference?.DurationSeconds;
+    public double? EntrySpeedKph => Measurement?.EntrySpeedKph;
+    public double? MinimumSpeedKph => Measurement?.MinimumSpeedKph;
+    public double? ExitSpeedKph => Measurement?.ExitSpeedKph;
+    public double? BrakeOnsetMeters => Measurement?.BrakingAtEntry == true
+        ? EntryProgress * TrackLengthMeters : Measurement?.BrakeOnsetProgress * TrackLengthMeters;
+    public double? PeakBrakePercent => Measurement?.PeakBrakePercent;
+    public double? BrakeAtMarkerPercent => Measurement?.BrakeAtPeakPercent;
+    public double? ThrottlePickupMeters => Measurement?.ThrottlePickupProgress * TrackLengthMeters;
+
+    public string Lap => new LapChoice(Recording).ShortLabel;
+    public string Time => Format(DurationSeconds, "F3");
+    public string Delta => Format(DeltaSeconds, "+0.000;-0.000;0.000");
+    public string Entry => Format(EntrySpeedKph, "F1");
+    public string Minimum => Format(MinimumSpeedKph, "F1");
+    public string Exit => Format(ExitSpeedKph, "F1");
+    public string BrakeOnset => Measurement?.BrakingAtEntry == true ? UiText.AtEntry : Format(BrakeOnsetMeters, "F1");
+    public string PeakBrake => Format(PeakBrakePercent, "F1");
+    public string BrakeAtMarker => Format(BrakeAtMarkerPercent, "F1");
+    public string ThrottlePickup => Format(ThrottlePickupMeters, "F1");
 
     private static string Format(double? value, string format) => value?.ToString(format) ?? UiText.NotAvailable;
-    private static string FormatSigned(double value, string format) => value.ToString("+" + format + ";-" + format + ";" + format);
 }
 
 public sealed record FindingDisplay(string Title, string Value)

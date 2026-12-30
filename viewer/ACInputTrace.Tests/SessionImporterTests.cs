@@ -1,5 +1,6 @@
 using System.Globalization;
 using ACInputTrace.Core.Import;
+using ACInputTrace.Core.Model;
 using Xunit;
 using static ACInputTrace.Tests.TelemetryTestData;
 
@@ -28,12 +29,26 @@ public sealed class SessionImporterTests : IDisposable
         var result = new SessionImporter(Options).LoadFolder(folder);
         var session = Assert.Single(result.Sessions);
         Assert.Equal(SessionId, session.Identity.Id);
+        Assert.Equal(TrackGeometrySource.SessionMatched, session.GeometrySource);
         Assert.Equal(628.319, session.Track.LengthMeters, 6);
         Assert.Equal(2, session.Laps.Count);
         Assert.True(session.Laps[0].Result.IsReferenceEligible);
         Assert.Null(session.Laps[1].Result.IsValid);
         Assert.Null(session.Laps[0].Samples[0].Velocity);
         Assert.Single(result.Issues);
+    }
+
+    [Fact]
+    public void LegacyGeometryIsIdentifiedAsUnverified()
+    {
+        WriteGeometry(SessionId);
+        File.Move(Path.Combine(folder, SessionId + "_track_geometry.csv"),
+            Path.Combine(folder, "track_geometry_track_default_20261229_120000.csv"));
+        WriteLap(SessionId, 1);
+
+        var result = new SessionImporter(Options).LoadFolder(folder);
+
+        Assert.Equal(TrackGeometrySource.LegacyManual, Assert.Single(result.Sessions).GeometrySource);
     }
 
     [Fact]

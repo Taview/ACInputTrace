@@ -7,10 +7,12 @@ public sealed record SessionIdentity(string Id, DateTime? RecordedAt, string Car
     public string DisplayName => $"{(string.IsNullOrEmpty(TrackId) ? Id : TrackId)} · {CarId} · {Layout} · {RecordedAt:yyyy-MM-dd HH:mm:ss}";
 }
 
+public enum TrackGeometrySource { SessionMatched, LegacyManual }
+
 public sealed record RecordingSession(
     SessionIdentity Identity,
     TrackGeometry Track,
-    string GeometryDescription,
+    TrackGeometrySource GeometrySource,
     IReadOnlyList<TelemetryLap> Laps,
     IReadOnlyList<TrackSection> Sections)
 {

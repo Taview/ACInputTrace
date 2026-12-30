@@ -136,7 +136,7 @@ Use the mouse wheel over the track map to zoom around the pointer (or around the
 The viewer still uses AI corridor offsets and ordinal curvature candidates, not verified legal track limits or official turn/apex definitions. Curvature candidates crossing the start/finish seam are not merged in this milestone. Missing vectors cannot yield measured sideslip. G is a smoothed kinematic estimate, not a simulator G sensor. Session names are derived from metadata; persistent custom renaming, more advanced diagnostic rules, and automatic live folder refresh are subsequent work.
 
 - **Core:** recorder CSV ingestion, immutable sample/geometry models, motion, timing, corner/section analysis, frame sampling.
-- **Viewer:** WPF presentation with CommunityToolkit.Mvvm, command bindings, a dedicated session-import view model, a rendering clock and retained drawing controls. Shared brushes are in `Themes/DarkBrushes.xaml`; user-facing UI text is in `Resources/UiText.resx`.
+- **Viewer:** WPF presentation with CommunityToolkit.Mvvm, command bindings, separate session-import, replay and corner-analysis view models, a rendering clock and retained drawing controls. Shared brushes are in `Themes/DarkBrushes.xaml`; user-facing UI text is in `Resources/UiText.resx`.
 - **Tests:** synthetic xUnit tests for the core, including missing/malformed data, alignment, geometry, motion and section metrics.
 
 Repository coding conventions are in [AGENTS.md](AGENTS.md).

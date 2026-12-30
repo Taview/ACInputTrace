@@ -69,5 +69,5 @@ public sealed class GhostReferenceSelectorTests
     }
 
     private static RecordingSession Session(string id, IReadOnlyList<TelemetryLap> laps) =>
-        new(new(id, null, "car", "track", "layout"), Circle(), "test", laps, []);
+        new(new(id, null, "car", "track", "layout"), Circle(), TrackGeometrySource.SessionMatched, laps, []);
 }
