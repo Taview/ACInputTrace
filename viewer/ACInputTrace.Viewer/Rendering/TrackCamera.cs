@@ -36,11 +36,14 @@ internal sealed class TrackCamera
         }
     }
 
-    public void Resize(Size size, double zoom)
+    public void Resize(Size size, double zoom, Point? anchor = null)
     {
+        PlanarVector? anchorWorld = anchor is { } cursor ? Unproject(cursor) : null;
         Viewport = size;
         Scale = Math.Min(Math.Max(1, size.Width - ViewPadding * 2) / worldWidth,
             Math.Max(1, size.Height - ViewPadding * 2) / worldHeight) * Math.Max(1, zoom);
+        if (anchorWorld is { } worldPoint && anchor is { } screenPoint)
+            Center += worldPoint - Unproject(screenPoint);
     }
 
     public Matrix Matrix => new(-Scale, 0, 0, -Scale,
