@@ -1,0 +1,152 @@
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using ACInputTrace.Core.Model;
+using ACInputTrace.Core.Playback;
+
+namespace ACInputTrace.Viewer.Rendering;
+
+public sealed class TelemetryChart : LayeredDrawingSurface
+{
+    private const double LabelWidth = 72;
+    private const double RightPadding = 12;
+    private const double BottomPadding = 20;
+    private const double RowPadding = 7;
+
+    private sealed record Trace(string Name, Brush Color, bool Signed, double DefaultMaximum,
+        Func<TelemetrySample, ReplayTimeline, double?> Value);
+
+    private static readonly Trace[] Traces =
+    [
+        new("Speed", RenderPalette.Selected, false, 250, (sample, _) => sample.SpeedKph),
+        new("Brake", RenderPalette.Brake, false, 100, (sample, _) => sample.BrakePercent),
+        new("Throttle", RenderPalette.Velocity, false, 100, (sample, _) => sample.ThrottlePercent),
+        new("Steering", RenderPalette.Steering, true, 180, (sample, _) => sample.SteeringDegrees),
+        new("Sideslip", RenderPalette.Slip, true, 20, (sample, timeline) => timeline.SideslipDegrees(sample))
+    ];
+
+    public static readonly DependencyProperty TimelineProperty = DependencyProperty.Register(nameof(Timeline), typeof(ReplayTimeline),
+        typeof(TelemetryChart), new PropertyMetadata(null, (owner, _) => ((TelemetryChart)owner).DrawTraces()));
+    public static readonly DependencyProperty FrameProperty = DependencyProperty.Register(nameof(Frame), typeof(ReplayFrame?),
+        typeof(TelemetryChart), new PropertyMetadata(null, (owner, _) => ((TelemetryChart)owner).DrawCursor()));
+
+    public ReplayTimeline? Timeline { get => (ReplayTimeline?)GetValue(TimelineProperty); set => SetValue(TimelineProperty, value); }
+    public ReplayFrame? Frame { get => (ReplayFrame?)GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
+    public event Action<double>? ProgressRequested;
+
+    public TelemetryChart()
+    {
+        SizeChanged += (_, _) => { DrawTraces(); DrawCursor(); };
+        Cursor = Cursors.Cross;
+    }
+
+    private double PlotWidth => Math.Max(1, ActualWidth - LabelWidth - RightPadding);
+    private double PlotHeight => Math.Max(1, ActualHeight - BottomPadding);
+
+    private void DrawTraces()
+    {
+        using var context = StaticLayer.RenderOpen();
+        if (Timeline is not { } timeline || ActualWidth <= LabelWidth + RightPadding || ActualHeight <= BottomPadding) return;
+        var section = timeline.Section;
+        var rowHeight = PlotHeight / Traces.Length;
+        var selected = timeline.SelectedLap;
+        var ghost = timeline.GhostLap;
+        var referencePen = RenderPalette.CreatePen(RenderPalette.Ghost, 1.2, DashStyles.Dash);
+        for (var index = 0; index < Traces.Length; index++)
+        {
+            var trace = Traces[index];
+            var y = index * rowHeight;
+            var maximum = trace.DefaultMaximum;
+            maximum = FindMaximum(selected, maximum);
+            if (ghost is not null) maximum = FindMaximum(ghost, maximum);
+            var minimum = trace.Signed ? -maximum : 0;
+            RenderPalette.Text(context, trace.Name, new(8, y + 5), PixelsPerDip);
+            RenderPalette.Text(context, trace.Signed ? $"±{maximum:F0}°" : $"{maximum:F0}", new(8, y + 20), PixelsPerDip);
+            context.DrawLine(RenderPalette.GridPen, new(LabelWidth, y + rowHeight - 1), new(LabelWidth + PlotWidth, y + rowHeight - 1));
+            if (trace.Signed)
+            {
+                var zero = ProjectY(0);
+                context.DrawLine(RenderPalette.GridPen, new(LabelWidth, zero), new(LabelWidth + PlotWidth, zero));
+            }
+
+            if (ghost is not null) context.DrawGeometry(null, referencePen, CreatePath(ghost));
+            context.DrawGeometry(null, RenderPalette.CreatePen(trace.Color, 1.5), CreatePath(selected));
+
+            double FindMaximum(TelemetryLap lap, double currentMaximum)
+            {
+                foreach (var sample in lap.ProgressSamples)
+                    if (section.Contains(sample.Progress) && trace.Value(sample, timeline) is { } value)
+                        currentMaximum = Math.Max(currentMaximum, Math.Abs(value));
+                return currentMaximum;
+            }
+
+            double ProjectY(double value) => y + rowHeight - RowPadding -
+                Math.Clamp((value - minimum) / (maximum - minimum), 0, 1) * Math.Max(1, rowHeight - 2 * RowPadding);
+
+            StreamGeometry CreatePath(TelemetryLap lap)
+            {
+                var geometry = new StreamGeometry();
+                using (var path = geometry.Open())
+                {
+                    TelemetrySample? previous = null;
+                    foreach (var sample in lap.ProgressSamples)
+                    {
+                        if (!section.Contains(sample.Progress)) continue;
+                        if (trace.Value(sample, timeline) is not { } value || !double.IsFinite(value))
+                        {
+                            previous = null;
+                            continue;
+                        }
+                        var point = new Point(ProjectX(sample.Progress, timeline), ProjectY(value));
+                        if (previous is null || !lap.IsContinuous(previous.Value, sample))
+                            path.BeginFigure(point, false, false);
+                        else path.LineTo(point, true, true);
+                        previous = sample;
+                    }
+                }
+                geometry.Freeze();
+                return geometry;
+            }
+        }
+        var length = timeline.Session.Track.LengthMeters;
+        RenderPalette.Text(context, $"{section.EntryProgress * length:F0} m", new(LabelWidth, PlotHeight + 2), PixelsPerDip);
+        RenderPalette.Text(context, $"{section.ExitProgress * length:F0} m", new(Math.Max(LabelWidth, ActualWidth - 68), PlotHeight + 2), PixelsPerDip);
+    }
+
+    private double ProjectX(double progress, ReplayTimeline timeline) => LabelWidth +
+        (progress - timeline.Section.EntryProgress) / (timeline.Section.ExitProgress - timeline.Section.EntryProgress) * PlotWidth;
+
+    private void DrawCursor()
+    {
+        using var context = OverlayLayer.RenderOpen();
+        if (Timeline is not { } timeline || Frame is not { } frame || !timeline.Section.Contains(frame.Selected.Progress)) return;
+        var x = ProjectX(frame.Selected.Progress, timeline);
+        context.DrawLine(RenderPalette.CursorPen, new(x, 0), new(x, PlotHeight));
+    }
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        CaptureMouse();
+        Seek(e.GetPosition(this));
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (IsMouseCaptured && e.LeftButton == MouseButtonState.Pressed) Seek(e.GetPosition(this));
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        ReleaseMouseCapture();
+    }
+
+    private void Seek(Point point)
+    {
+        if (Timeline is not { } timeline) return;
+        var fraction = Math.Clamp((point.X - LabelWidth) / PlotWidth, 0, 1);
+        ProgressRequested?.Invoke(timeline.Section.EntryProgress + fraction * (timeline.Section.ExitProgress - timeline.Section.EntryProgress));
+    }
+}

@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="ACInputTrace.Core/ACInputTrace.Core.csproj" />
+  <Project Path="ACInputTrace.Viewer/ACInputTrace.Viewer.csproj" />
+  <Project Path="ACInputTrace.Tests/ACInputTrace.Tests.csproj" />
+</Solution>

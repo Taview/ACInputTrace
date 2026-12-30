@@ -16,8 +16,10 @@ ACInputTrace/
     manifest.ini
     ACInputTrace.lua
     telemetry.lua
+    track_geometry.lua
     settings.lua
     telemetry_viewer.html
+    session_replay.html
     icon.png
   install.cmd
   uninstall.cmd
@@ -33,17 +35,43 @@ Close Assetto Corsa before installing or updating. Clone or download this reposi
 install.cmd "E:\SteamApp\steamapps\common\assettocorsa"
 ```
 
-Without an argument the script prompts for the installation directory. Press Enter to use `E:\SteamApp\steamapps\common\assettocorsa` (the current script default; enter your own path if different). The script checks for `acs.exe` and copies and verifies the six application files to `apps/lua/ACInputTrace/`. Run it again to update. The installer creates `telemetry/` and retains existing recordings.
+Without an argument the script prompts for the installation directory. Press Enter to use `E:\SteamApp\steamapps\common\assettocorsa` (the current script default; enter your own path if different). The script checks for `acs.exe` and copies and verifies the eight application files to `apps/lua/ACInputTrace/`. Run it again to update. The installer creates `telemetry/` and retains existing recordings.
 
 ## Usage
 
 Enable the Lua app in CSP/Assetto Corsa as needed and open ACInputTrace from the in-game app sidebar. The live graph shows brake (red), throttle (green) and absolute steering (yellow). Move or resize the app as needed.
 
-Lap CSV files and session results are written to `apps/lua/ACInputTrace/telemetry/` when laps finish. Open `telemetry_viewer.html` in your browser and drag one or more lap CSV files into it. Click the track to inspect a section, adjust the selection width and compare laps. The viewer works locally and does not upload data. Track percentages are used instead of verified corner numbering.
+Lap CSV files and session results are written to `apps/lua/ACInputTrace/telemetry/` when laps finish. Open `telemetry_viewer.html` in your browser and select the telemetry folder, or drag the matching lap, results, session and geometry CSVs into it. It is the unified replay and analysis viewer; the previous `session_replay.html` URL redirects to it. The viewer works locally and does not upload data.
+
+## Session replay and corner analysis
+
+Choose **Open telemetry viewer** in settings and select the telemetry folder or individual lap, results and geometry CSVs. Recordings are grouped by recorder session ID. New sessions also record a small `<prefix>_s<session>_session.csv` descriptor containing timestamp, car ID, track ID, layout and nominal track length; geometry is paired automatically by exact session prefix. Older recordings can use a single matching manual track export (layout must be verified). Imported files remain in memory in the browser tab; the session name can be kept locally when browser storage is available. Legacy sessions without geometry must include a matching manual geometry export.
+
+The replay uses world positions and CSP forward and velocity vectors when present. Selected-car heading (white) and travel direction (green, dashed) are drawn using enlarged screen-space arrows. The car-relative inset keeps the heading vertical and shows signed planar sideslip and the ghost value. Arrow lengths are visual aids, not speed or physical distance. **Peak slip** seeks to the largest absolute measured sideslip in the selected lap/section (excluding samples at or below 2 m/s); it is an observation, not an automatic loss-of-control diagnosis. Synchronized traces include signed steering and sideslip. Legacy recordings estimate orientation from motion and do not display sideslip or G. G is a smoothed kinematic estimate obtained by differentiating planar velocity, not a simulator G sensor. Curvature sections are generated from the midpoint of the AI corridor, with entry and exit gates and peak-curvature markers. These are candidate sections, not official turn names or verified apexes. The detector uses a second, lower curvature threshold to recognize sustained shallow bends in gaps between primary corners while preserving existing timing gates. The detector currently does not join a corner across the start/finish seam.
+
+Section timing compares interpolated gate crossings on recorded time, and the fastest valid completed lap provides a selectable corner reference. Invalid, partial and unclassified laps are excluded from reference ranking. Brake onset and throttle pickup use a sustained input threshold (0.10 s). These deterministic measurements identify differences, not causal conclusions about grip or driver errors.
 
 ## Settings
 
 Open the native settings panel from the overlay title bar. Recording is enabled by default; disabling it leaves the live graph running. Re-enabling waits for the next lap boundary. Retention defaults to 100 lap files across all sessions, cars and tracks; 0 disables cleanup. Cleanup runs after successful lap export, removes oldest recognized lap files and preserves results CSVs. The settings panel also opens the telemetry folder and local viewer.
+
+## Automatic track geometry export
+
+With telemetry recording enabled, the app automatically captures geometry once per recorded session, writing `<lap-file-prefix>_s<session>_track_geometry.csv` alongside the lap CSVs. It starts when the session and AI spline are available, even before the first completed lap. A manual export remains available in settings while stationary: `track_geometry_<track>_<layout>_<timestamp>.csv`. Both report sample count, minimum/maximum summed width and suspicious offsets in the log. The geometry CSV format is unchanged. Retention does not remove geometry exports.
+
+The CSV contains:
+
+| Field | Meaning |
+|---|---|
+| progress | Normalized AI spline progress (0 inclusive, 1 exclusive) |
+| x, y, z | Spline world coordinates (m) |
+| side_x_m, side_y_m | Raw components returned by CSP's `ac.getTrackAISplineSides(progress)` |
+
+Sampling is approximately one metre of normalized reference-spline distance per row. The offsets are stored in CSP's native order. The sum of both offsets is the nominal AI corridor width. Negative offsets or nonpositive widths are preserved for investigation and counted as suspicious; nonfinite results abort the export.
+
+This is an experimental AI driving corridor, **not verified legal track limits or exact painted edges**. The reference line is not necessarily the centreline. For the validated Red Bull Ring GP export, use the normalized forward spline tangent (tx, tz), its X/Z normal n = (-tz, tx), and spline position C. The two sides are C - n * side_x_m and C + n * side_y_m respectively. Validate the convention against recorded laps and known track features for other layouts before using the corridor for diagnostics.
+
+Automatic collection is limited to 64 spline samples per app update, outside the 60 Hz telemetry sampling gate, then publishes a completed CSV in one write. Disabling recording or changing session discards unfinished collection. Manual export is independent of lap completion and available with recording disabled. Errors are logged without interrupting the recorder. Automatic failures are not retried until the session identifier changes.
 
 ## CSV format
 
@@ -58,7 +86,10 @@ Open the native settings panel from the overlay title bar. Recording is enabled 
 | brake, throttle | Percent |
 | steering | Signed steering angle (degrees) |
 | gear, rpm | Gear and engine RPM |
-| x, y, z | World coordinates |
+| x, y, z | World coordinates (m) |
+| look_x, look_y, look_z | CSP forward vector, world coordinates |
+| velocity_x, velocity_y, velocity_z | CSP world velocity (m/s) |
+| up_x, up_y, up_z | CSP up vector, world coordinates |
 
 Results CSV: session, lap, lap_time (HH:mm:ss.fff; older files use seconds), valid, complete, samples. The initial recorded lap can be partial. A lap file is saved at the lap transition, not continuously.
 
@@ -70,4 +101,42 @@ Close Assetto Corsa and run:
 uninstall.cmd "E:\SteamApp\steamapps\common\assettocorsa"
 ```
 
-Only the six known application files are removed. The telemetry directory, CSV files and other files are preserved. The application directory remains in place.
+Only the eight known application files are removed. The telemetry directory, CSV files and other files are preserved. The application directory remains in place.
+
+
+## Native WPF telemetry viewer (development)
+
+The existing Lua recorder and HTML viewer remain unchanged. The new Windows desktop viewer uses .NET 10, requires the .NET 10 Windows Desktop Runtime and has a separate solution at `viewer/ACInputTrace.slnx`.
+
+Open the **repository root** in VS Code (not only the `viewer` directory). Install the recommended Microsoft C# extension if prompted.
+
+- **Ctrl+Shift+B** builds the solution.
+- **F5** launches the WPF viewer using the `ACInputTrace WPF` debug configuration.
+- **Terminal → Run Task → Run ACInputTrace Viewer** launches without debugging.
+- **Terminal → Run Task → Test ACInputTrace** runs xUnit tests.
+
+Alternatively, run `build-viewer.cmd` to build and test, then:
+
+```cmd
+dotnet run --project viewer\ACInputTrace.Viewer\ACInputTrace.Viewer.csproj
+```
+
+Open the Assetto Corsa `apps/lua/ACInputTrace/telemetry` directory in the viewer. The importer groups files by the recorder's exact session identifier, prefers session-matched geometry, reports malformed or unmatched files, and treats missing validity information as unknown. Recordings remain read-only. No car, track, directory, or capture frequency is built into the viewer.
+
+**Initial desktop milestone:** select a session/lap/section/ghost, fit/pan/zoom or follow the car, play/pause/step through recorded samples, synchronize the ghost by distance or time, inspect heading/velocity and signed sideslip, seek the peak slip event, view synchronized traces and compare section timing/input metrics. The AI spline is opt-in. Track drawings are frozen and retained independently of the dynamic vehicle/cursor visuals; expensive chart paths are rebuilt only when the selection or layout changes. Actual frame rate must be benchmarked on Windows.
+
+The desktop viewer opens in **Session overview**, with a valid-lap pace summary, a lap-by-corner time-loss heatmap, and ranked corner priorities. Each column uses the fastest measured section from a verified valid, complete lap in the current session. Gray cells indicate unverified laps or missing measurements; invalid laps never set the reference. Priorities default to median section loss across valid measurements (at least two), or can be ranked by the selected valid lap. Phase comparisons use curvature-peak gates, not verified apexes or causal driver diagnoses. Select a heatmap cell or Review to open the corresponding corner and local reference in **Lap replay**.
+
+The Ghost selector defaults to **Personal best (auto)** and selects the fastest verified valid, complete lap from all compatible loaded sessions. **Session best (auto)** limits automatic selection to the current session. In either mode, if the selected lap is itself the fastest, the next-fastest verified lap is used instead, or the ghost is disabled if no alternative exists. The active reference is displayed beside the session summary and automatically follows lap changes. Choosing a specific ghost or Off disables automatic selection; switching sessions preserves either automatic mode or Off, while a manual selection resets to Personal best (auto). A heatmap review or Fastest valid section as ghost deliberately chooses that corner’s local reference; select either automatic mode to restore a full-lap reference.
+
+The selector also lists valid, complete laps from other loaded sessions when car/track/layout identifiers match and track length and world-space spline probes align. External ghosts are labeled by recording timestamp. They use the selected session's section gates and never change its local fastest-section references or heatmap. Legacy recordings with unknown car or track identifiers are excluded from cross-session comparison.
+
+Use the mouse wheel over the track map to zoom around the pointer (or around the selected car when Follow is enabled). The zoom slider remains synchronized and Fit restores the section or full-circuit view. Dragging the map pans and disables Follow.
+
+The viewer still uses AI corridor offsets and ordinal curvature candidates, not verified legal track limits or official turn/apex definitions. Curvature candidates crossing the start/finish seam are not merged in this milestone. Missing vectors cannot yield measured sideslip. G is a smoothed kinematic estimate, not a simulator G sensor. Session names are derived from metadata; persistent custom renaming, more advanced diagnostic rules, and automatic live folder refresh are subsequent work.
+
+- **Core:** recorder CSV ingestion, immutable sample/geometry models, motion, timing, corner/section analysis, frame sampling.
+- **Viewer:** WPF presentation, playback clock, retained rendering, user interactions.
+- **Tests:** synthetic xUnit tests for the core, including missing/malformed data, alignment, geometry, motion and section metrics.
+
+Repository coding conventions are in [AGENTS.md](AGENTS.md).

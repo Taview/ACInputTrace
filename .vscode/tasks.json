@@ -1,0 +1,28 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build ACInputTrace",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/viewer/ACInputTrace.slnx", "--configuration", "Debug"],
+      "problemMatcher": "$msCompile",
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Test ACInputTrace",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "${workspaceFolder}/viewer/ACInputTrace.Tests/ACInputTrace.Tests.csproj", "--configuration", "Debug"],
+      "problemMatcher": "$msCompile",
+      "group": { "kind": "test", "isDefault": true }
+    },
+    {
+      "label": "Run ACInputTrace Viewer",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["run", "--project", "${workspaceFolder}/viewer/ACInputTrace.Viewer/ACInputTrace.Viewer.csproj", "--configuration", "Debug"],
+      "problemMatcher": "$msCompile"
+    }
+  ]
+}

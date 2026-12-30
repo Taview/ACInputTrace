@@ -21,6 +21,7 @@ local grid = rgbm(1, 1, 1, 0.12)
 local background = rgbm(0.025, 0.025, 0.025, 0.85)
 local telemetry = require("telemetry")
 local settings = require("settings")
+local trackGeometry = require("track_geometry")
 
 function script.windowSettings()
     settings.draw()
@@ -39,6 +40,7 @@ function script.update(dt)
     telemetry.updateLapState(car)
 
     if time < nextSample then
+        trackGeometry.updateSession(telemetry.geometryPath(), settings.recording())
         return
     end
 
@@ -58,6 +60,7 @@ function script.update(dt)
 
     -- Record telemetry
     telemetry.record(car, time)
+    trackGeometry.updateSession(telemetry.geometryPath(), settings.recording())
 end
 
 local function drawTrace(values, color, origin, size)

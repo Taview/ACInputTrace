@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "ACInputTrace WPF",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Build ACInputTrace",
+      "program": "${workspaceFolder}/viewer/ACInputTrace.Viewer/bin/Debug/net10.0-windows/ACInputTrace.Viewer.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole",
+      "stopAtEntry": false
+    }
+  ]
+}

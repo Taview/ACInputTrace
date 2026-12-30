@@ -1,0 +1,34 @@
+using ACInputTrace.Core.Analysis;
+using ACInputTrace.Core.Model;
+
+namespace ACInputTrace.Core.Playback;
+
+/// <summary>Only compare recordings with matching identity and aligned world-space progress.</summary>
+public sealed class GhostCompatibility(AnalysisOptions options)
+{
+    private const int GeometryProbeCount = 8;
+
+    public bool CanCompare(RecordingSession selected, RecordingSession reference)
+    {
+        if (ReferenceEquals(selected, reference)) return true;
+        var identity = selected.Identity;
+        var other = reference.Identity;
+        if (!SameKnownId(identity.CarId, other.CarId) || !SameKnownId(identity.TrackId, other.TrackId) ||
+            !string.Equals(identity.Layout, other.Layout, StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (Math.Abs(selected.Track.LengthMeters - reference.Track.LengthMeters) > options.MaximumGhostTrackLengthDifferenceMeters)
+            return false;
+
+        for (var index = 0; index < GeometryProbeCount; index++)
+        {
+            var progress = (double)index / GeometryProbeCount;
+            if ((selected.Track.AtProgress(progress).Center - reference.Track.AtProgress(progress).Center).Length >
+                options.MaximumGhostGeometryDeviationMeters)
+                return false;
+        }
+        return true;
+    }
+
+    private static bool SameKnownId(string first, string second) =>
+        !string.IsNullOrWhiteSpace(first) && string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
+}
