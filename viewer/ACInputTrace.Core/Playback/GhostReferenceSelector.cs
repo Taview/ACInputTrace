@@ -25,12 +25,10 @@ public sealed class GhostReferenceSelector(GhostCompatibility compatibility)
             .ToArray();
     }
 
-    public GhostReference? SessionBest(IEnumerable<GhostReference> candidates, RecordingSession current,
-        TelemetryLap? excludedLap = null) =>
-        PersonalBest(candidates.Where(reference => ReferenceEquals(reference.Session, current)), excludedLap);
+    public GhostReference? SessionBest(IEnumerable<GhostReference> candidates, RecordingSession current) =>
+        PersonalBest(candidates.Where(reference => ReferenceEquals(reference.Session, current)));
 
-    public GhostReference? PersonalBest(IEnumerable<GhostReference> candidates, TelemetryLap? excludedLap = null) =>
-        candidates.Where(reference => reference.Lap.Result.IsReferenceEligible &&
-                !ReferenceEquals(reference.Lap, excludedLap))
+    public GhostReference? PersonalBest(IEnumerable<GhostReference> candidates) =>
+        candidates.Where(reference => reference.Lap.Result.IsReferenceEligible)
             .MinBy(reference => reference.Lap.Result.Time);
 }

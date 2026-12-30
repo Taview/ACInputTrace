@@ -68,6 +68,33 @@ public sealed class SectionTimeComparisonTests
         Assert.Null(new ReplayTimeline(session, selected, null, Section, new(Options)).TotalDeltaSeconds);
     }
 
+    [Theory]
+    [InlineData(GhostSynchronization.Distance)]
+    [InlineData(GhostSynchronization.Time)]
+    public void SelfComparisonRetainsGhostAndProducesZeroDelta(GhostSynchronization synchronization)
+    {
+        var lap = Lap();
+        var session = new RecordingSession(new("test", null, "car", "track", "layout"), Circle(),
+            TrackGeometrySource.SessionMatched, [lap], [TrackSection.FullCircuit, Section]);
+
+        foreach (var section in session.Sections)
+        {
+            var timeline = new ReplayTimeline(session, lap, lap, section, new(Options));
+            var frame = timeline.FrameAt(timeline.StartSeconds + (timeline.EndSeconds - timeline.StartSeconds) * 0.37, synchronization);
+
+            Assert.Same(lap, timeline.GhostLap);
+            Assert.NotNull(frame.Ghost);
+            Assert.Equal(frame.Selected.Progress, frame.Ghost!.Value.Progress, 8);
+            Assert.Equal(0, frame.DeltaSeconds!.Value, 8);
+            Assert.Equal(0, timeline.TotalDeltaSeconds!.Value, 8);
+            if (section.Number != 0)
+            {
+                Assert.NotNull(timeline.SectionComparison);
+                Assert.All(timeline.SectionComparison.Points, point => Assert.Equal(0, point.DeltaSeconds, 8));
+            }
+        }
+    }
+
     [Fact]
     public void DeltaTraceIncludesChangesAtReferenceSamplePositions()
     {

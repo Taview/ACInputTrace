@@ -210,14 +210,11 @@
   <data name="MissingSelectedMeasurement" xml:space="preserve">
     <value>Selected lap has no continuous measurement for this section.</value>
   </data>
-  <data name="NextFastestGhost" xml:space="preserve">
-    <value>{0} next-fastest</value>
-  </data>
   <data name="NextRecordedSample" xml:space="preserve">
     <value>Next recorded sample</value>
   </data>
-  <data name="NoOtherValidGhost" xml:space="preserve">
-    <value>{0} ghost: no other verified valid lap</value>
+  <data name="NoValidGhost" xml:space="preserve">
+    <value>{0}: no verified valid lap</value>
   </data>
   <data name="NoRecorderFiles" xml:space="preserve">
     <value>No recorder files were found in this folder.</value>
@@ -269,9 +266,6 @@
   </data>
   <data name="PersonalBest" xml:space="preserve">
     <value>Personal best</value>
-  </data>
-  <data name="PersonalBestAbbreviation" xml:space="preserve">
-    <value>PB</value>
   </data>
   <data name="PersonalBestAuto" xml:space="preserve">
     <value>Personal best (auto)</value>

@@ -15,7 +15,7 @@ public sealed class GhostReferenceSelectorTests
         var local = Session("local", [Lap(1, 10), Lap(2, 11)]);
         var external = Session("external", [Lap(1, 8), Lap(2, 9)]);
         var candidates = Selector.FindCandidates(local, [local, external]);
-        var best = Selector.PersonalBest(candidates, local.Laps[0]);
+        var best = Selector.PersonalBest(candidates);
         Assert.Same(external, best!.Session);
         Assert.Same(external.Laps[0], best.Lap);
         Assert.Equal(4, candidates.Count);
@@ -28,18 +28,18 @@ public sealed class GhostReferenceSelectorTests
         var external = Session("external", [Lap(1, 8), Lap(2, 9)]);
         var candidates = Selector.FindCandidates(local, [local, external]);
         Assert.Same(local.Laps[0], Selector.SessionBest(candidates, local)!.Lap);
-        Assert.Same(local.Laps[1], Selector.SessionBest(candidates, local, local.Laps[0])!.Lap);
         Assert.Same(external.Laps[0], Selector.PersonalBest(candidates)!.Lap);
     }
 
     [Fact]
-    public void SelectingThePersonalBestUsesTheFastestOtherLap()
+    public void PersonalBestCanBeUsedToCompareTheLapAgainstItself()
     {
         var local = Session("local", [Lap(1, 8), Lap(2, 11)]);
         var external = Session("external", [Lap(1, 9)]);
         var candidates = Selector.FindCandidates(local, [local, external]);
-        Assert.Same(local.Laps[0], Selector.PersonalBest(candidates)!.Lap);
-        Assert.Same(external.Laps[0], Selector.PersonalBest(candidates, local.Laps[0])!.Lap);
+        var selectedLap = local.Laps[0];
+        Assert.Same(selectedLap, Selector.PersonalBest(candidates)!.Lap);
+        Assert.Same(selectedLap, Selector.SessionBest(candidates, local)!.Lap);
     }
 
     [Fact]
@@ -53,9 +53,10 @@ public sealed class GhostReferenceSelectorTests
         };
         var candidates = Selector.FindCandidates(local, [local, external, incompatible]);
         Assert.Same(local.Laps[0], Selector.PersonalBest(candidates)!.Lap);
-        Assert.Same(external.Laps[2], Selector.PersonalBest(candidates, local.Laps[0])!.Lap);
         Assert.Contains(candidates, reference => ReferenceEquals(reference.Lap, local.Laps[1]));
         Assert.DoesNotContain(candidates, reference => ReferenceEquals(reference.Lap, external.Laps[0]));
+        Assert.DoesNotContain(candidates, reference => ReferenceEquals(reference.Lap, external.Laps[1]));
+        Assert.Contains(candidates, reference => ReferenceEquals(reference.Lap, external.Laps[2]));
         Assert.DoesNotContain(candidates, reference => ReferenceEquals(reference.Session, incompatible));
     }
 
@@ -73,12 +74,21 @@ public sealed class GhostReferenceSelectorTests
     }
 
     [Fact]
-    public void SingleValidLapHasNoAutomaticAlternative()
+    public void SingleValidLapIsAnAutomaticReference()
     {
         var local = Session("local", [Lap(1, 8), Lap(2, 5, valid: false)]);
         var candidates = Selector.FindCandidates(local, [local]);
-        Assert.Null(Selector.PersonalBest(candidates, local.Laps[0]));
-        Assert.Null(Selector.SessionBest(candidates, local, local.Laps[0]));
+        Assert.Same(local.Laps[0], Selector.PersonalBest(candidates)!.Lap);
+        Assert.Same(local.Laps[0], Selector.SessionBest(candidates, local)!.Lap);
+    }
+
+    [Fact]
+    public void NoValidCompleteLapHasNoAutomaticReference()
+    {
+        var local = Session("local", [Lap(1, 8, valid: false), Lap(2, 5, complete: false)]);
+        var candidates = Selector.FindCandidates(local, [local]);
+        Assert.Null(Selector.PersonalBest(candidates));
+        Assert.Null(Selector.SessionBest(candidates, local));
     }
 
     private static RecordingSession Session(string id, IReadOnlyList<TelemetryLap> laps) =>

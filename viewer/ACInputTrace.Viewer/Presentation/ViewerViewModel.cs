@@ -206,24 +206,19 @@ public sealed class ViewerViewModel : ObservableObject
     private GhostChoice FindManualGhost(TelemetryLap? lap) => lap is null ? GhostChoice.Off :
         GhostChoices.FirstOrDefault(choice => ReferenceEquals(choice.Reference?.Lap, lap)) ?? GhostChoice.Off;
 
-    private void ResolveGhost(RecordingSession current, TelemetryLap lap)
+    private void ResolveGhost(RecordingSession current)
     {
         var mode = selectedGhost?.Mode;
         if (mode is GhostChoiceMode.AutomaticPersonalBest or GhostChoiceMode.AutomaticSessionBest)
         {
             var sessionOnly = mode == GhostChoiceMode.AutomaticSessionBest;
-            var best = FindBest();
-            var reviewingBest = ReferenceEquals(best?.Lap, lap);
-            activeGhost = reviewingBest ? FindBest(lap) : best;
-            var source = sessionOnly ? UiText.Session : UiText.PersonalBestAbbreviation;
-            var label = reviewingBest ? string.Format(UiText.NextFastestGhost, source) : sessionOnly ? UiText.SessionBest : UiText.PersonalBest;
+            activeGhost = sessionOnly
+                ? ghostSelector.SessionBest(ghostCandidates, current)
+                : ghostSelector.PersonalBest(ghostCandidates);
+            var label = sessionOnly ? UiText.SessionBest : UiText.PersonalBest;
             GhostSummary = activeGhost is { } reference
                 ? string.Format(UiText.GhostSummaryFormat, label, GhostChoice.Describe(reference, current))
-                : string.Format(UiText.NoOtherValidGhost, source);
-
-            GhostReference? FindBest(TelemetryLap? excluded = null) => sessionOnly
-                ? ghostSelector.SessionBest(ghostCandidates, current, excluded)
-                : ghostSelector.PersonalBest(ghostCandidates, excluded);
+                : string.Format(UiText.NoValidGhost, label);
         }
         else
         {
@@ -251,7 +246,7 @@ public sealed class ViewerViewModel : ObservableObject
     private void RebuildTimeline(double? progress)
     {
         if (session is null || selectedLap?.Lap is not { } lap) return;
-        ResolveGhost(session, lap);
+        ResolveGhost(session);
         Replay.Load(session, lap, activeGhost?.Lap, section, progress);
         UpdateSectionAnalysis();
     }

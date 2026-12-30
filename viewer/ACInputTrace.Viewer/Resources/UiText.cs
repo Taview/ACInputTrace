@@ -76,9 +76,8 @@ public static class UiText
     public static string MissingReferenceColumn => Get(nameof(MissingReferenceColumn));
     public static string MissingSectionGates => Get(nameof(MissingSectionGates));
     public static string MissingSelectedMeasurement => Get(nameof(MissingSelectedMeasurement));
-    public static string NextFastestGhost => Get(nameof(NextFastestGhost));
     public static string NextRecordedSample => Get(nameof(NextRecordedSample));
-    public static string NoOtherValidGhost => Get(nameof(NoOtherValidGhost));
+    public static string NoValidGhost => Get(nameof(NoValidGhost));
     public static string NoRecorderFiles => Get(nameof(NoRecorderFiles));
     public static string NoVerifiedBestLap => Get(nameof(NoVerifiedBestLap));
     public static string NoVerifiedReference => Get(nameof(NoVerifiedReference));
@@ -96,7 +95,6 @@ public static class UiText
     public static string PeakSlip => Get(nameof(PeakSlip));
     public static string PeakSlipValue => Get(nameof(PeakSlipValue));
     public static string PersonalBest => Get(nameof(PersonalBest));
-    public static string PersonalBestAbbreviation => Get(nameof(PersonalBestAbbreviation));
     public static string PersonalBestAuto => Get(nameof(PersonalBestAuto));
     public static string PhaseComparison => Get(nameof(PhaseComparison));
     public static string PlanarSideslip => Get(nameof(PlanarSideslip));
