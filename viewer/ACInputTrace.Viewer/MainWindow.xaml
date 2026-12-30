@@ -217,7 +217,23 @@
                     <Border Grid.Column="2" Grid.RowSpan="3" Style="{StaticResource Panel}">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Margin="12">
-                                <TextBlock Text="{x:Static resources:UiText.DistanceAlignedDelta}" Style="{StaticResource MutedText}"/>
+                                <TextBlock Text="{Binding Replay.TotalDeltaLabel}" Style="{StaticResource MutedText}"/>
+                                <TextBlock Text="{Binding Replay.TotalDeltaText}" FontSize="26">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource MetricText}">
+                                            <Setter Property="Foreground" Value="{StaticResource DeltaBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Replay.TotalDeltaIsLoss}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource DeltaLossBrush}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Replay.TotalDeltaIsGain}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource DeltaGainBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{x:Static resources:UiText.DistanceAlignedDelta}" Style="{StaticResource MutedText}" Margin="0,6,0,0"/>
                                 <TextBlock Text="{Binding Replay.Readout.Delta}" Style="{StaticResource MetricText}" Foreground="{StaticResource DeltaBrush}"/>
                                 <TextBlock Text="{x:Static resources:UiText.SelectedMinusGhostNegativeIsFaster}" Style="{StaticResource MutedText}"/>
                                 <Separator Margin="0,10" Background="{StaticResource BorderBrush}"/>

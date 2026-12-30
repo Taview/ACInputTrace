@@ -56,6 +56,10 @@ public sealed class ReplayViewModel : ObservableObject
     public ReplayTimeline? Timeline { get; private set; }
     public ReplayFrame? Frame { get; private set; }
     public FrameReadout Readout { get; private set; } = FrameReadout.Empty;
+    public string TotalDeltaLabel => Timeline?.Section.Number is > 0 ? UiText.SectionTotalVsGhost : UiText.LapTotalVsGhost;
+    public string TotalDeltaText => FrameReadout.FormatDelta(Timeline?.TotalDeltaSeconds);
+    public bool TotalDeltaIsLoss => Timeline?.TotalDeltaSeconds > 0;
+    public bool TotalDeltaIsGain => Timeline?.TotalDeltaSeconds < 0;
     public bool HasSession => Timeline is not null;
     public bool CanPlay => Timeline is { } timeline && timeline.EndSeconds > timeline.StartSeconds;
     public bool CanSeekPeak => Timeline?.PeakSlip is not null;
@@ -96,6 +100,10 @@ public sealed class ReplayViewModel : ObservableObject
             Timeline = new(session, lap, ghost, section, motion);
             positionSeconds = progress is { } distance ? Timeline.TimeAtProgress(distance) ?? Timeline.StartSeconds : Timeline.StartSeconds;
             OnPropertyChanged(nameof(Timeline));
+            OnPropertyChanged(nameof(TotalDeltaLabel));
+            OnPropertyChanged(nameof(TotalDeltaText));
+            OnPropertyChanged(nameof(TotalDeltaIsLoss));
+            OnPropertyChanged(nameof(TotalDeltaIsGain));
             OnPropertyChanged(nameof(HasSession));
             OnPropertyChanged(nameof(CanPlay));
             OnPropertyChanged(nameof(CanSeekPeak));

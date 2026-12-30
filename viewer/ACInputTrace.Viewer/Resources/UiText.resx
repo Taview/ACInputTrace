@@ -82,7 +82,7 @@
     <value>Curvature peak → exit</value>
   </data>
   <data name="DistanceAlignedDelta" xml:space="preserve">
-    <value>Distance-aligned delta</value>
+    <value>Lap delta at cursor</value>
   </data>
   <data name="Entry" xml:space="preserve">
     <value>Entry</value>
@@ -414,7 +414,7 @@
     <value>Time (s)</value>
   </data>
   <data name="TraceExplanation" xml:space="preserve">
-    <value>Distance axis · solid selected / dashed ghost · signed steering and sideslip</value>
+    <value>Distance axis · solid selected / dashed ghost · section delta starts at zero</value>
   </data>
   <data name="TrackProgress" xml:space="preserve">
     <value>Track progress</value>
@@ -448,5 +448,14 @@
   </data>
   <data name="Zoom" xml:space="preserve">
     <value>Zoom</value>
+  </data>
+  <data name="SectionTotalVsGhost" xml:space="preserve">
+    <value>Section total vs ghost</value>
+  </data>
+  <data name="LapTotalVsGhost" xml:space="preserve">
+    <value>Lap total vs ghost</value>
+  </data>
+  <data name="SectionDeltaTrace" xml:space="preserve">
+    <value>Δ time (s)</value>
   </data>
 </root>

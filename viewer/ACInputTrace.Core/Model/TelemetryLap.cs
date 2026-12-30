@@ -93,6 +93,30 @@ public sealed class TelemetryLap
         return true;
     }
 
+    /// <summary>Returns the recorded interval including interpolated gates, or null if coverage is incomplete.</summary>
+    public IReadOnlyList<TelemetrySample>? GetContinuousSectionSamples(TrackSection section)
+    {
+        if (!TryAtProgress(section.EntryProgress, out var entry) ||
+            !TryAtProgress(section.ExitProgress, out var exit) ||
+            exit.TimeSeconds <= entry.TimeSeconds)
+            return null;
+
+        var rows = new List<TelemetrySample> { entry };
+        var firstIndex = FindTimeIndex(entry.TimeSeconds);
+        var lastIndex = FindTimeIndex(exit.TimeSeconds);
+        for (var index = firstIndex + 1; index <= lastIndex; index++)
+        {
+            var sample = samples[index];
+            if (sample.TimeSeconds > entry.TimeSeconds && sample.TimeSeconds < exit.TimeSeconds)
+                rows.Add(sample);
+        }
+        rows.Add(exit);
+        for (var index = 1; index < rows.Count; index++)
+            if (!IsContinuous(rows[index - 1], rows[index])) return null;
+
+        return rows.AsReadOnly();
+    }
+
     private TelemetrySample[] SelectProgressTraversal()
     {
         // Choose the traversal with the widest progress coverage. A finish-line

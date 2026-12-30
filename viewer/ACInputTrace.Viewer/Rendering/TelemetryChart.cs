@@ -13,6 +13,7 @@ public sealed class TelemetryChart : LayeredDrawingSurface
     private const double RightPadding = 12;
     private const double BottomPadding = 20;
     private const double RowPadding = 7;
+    private const double MinimumDeltaAxisExtentSeconds = 0.01;
 
     private sealed record Trace(string Name, Brush Color, bool Signed, double DefaultMaximum,
         Func<TelemetrySample, ReplayTimeline, double?> Value);
@@ -51,14 +52,16 @@ public sealed class TelemetryChart : LayeredDrawingSurface
         using var context = StaticLayer.RenderOpen();
         if (Timeline is not { } timeline || ActualWidth <= LabelWidth + RightPadding || ActualHeight <= BottomPadding) return;
         var section = timeline.Section;
-        var rowHeight = PlotHeight / Traces.Length;
+        var showSectionDelta = section.Number != 0;
+        var rowHeight = PlotHeight / (Traces.Length + (showSectionDelta ? 1 : 0));
+        if (showSectionDelta) DrawSectionDelta(context, timeline, rowHeight);
         var selected = timeline.SelectedLap;
         var ghost = timeline.GhostLap;
         var referencePen = RenderPalette.CreatePen(RenderPalette.Ghost, 1.2, DashStyles.Dash);
         for (var index = 0; index < Traces.Length; index++)
         {
             var trace = Traces[index];
-            var y = index * rowHeight;
+            var y = (index + (showSectionDelta ? 1 : 0)) * rowHeight;
             var maximum = trace.DefaultMaximum;
             maximum = FindMaximum(selected, maximum);
             if (ghost is not null) maximum = FindMaximum(ghost, maximum);
@@ -114,6 +117,38 @@ public sealed class TelemetryChart : LayeredDrawingSurface
         var length = timeline.Session.Track.LengthMeters;
         RenderPalette.Text(context, $"{section.EntryProgress * length:F0} m", new(LabelWidth, PlotHeight + 2), PixelsPerDip);
         RenderPalette.Text(context, $"{section.ExitProgress * length:F0} m", new(Math.Max(LabelWidth, ActualWidth - 68), PlotHeight + 2), PixelsPerDip);
+    }
+
+    private void DrawSectionDelta(DrawingContext context, ReplayTimeline timeline, double rowHeight)
+    {
+        RenderPalette.Text(context, UiText.SectionDeltaTrace, new(8, 5), PixelsPerDip);
+        context.DrawLine(RenderPalette.GridPen, new(LabelWidth, rowHeight - 1), new(LabelWidth + PlotWidth, rowHeight - 1));
+        var zero = rowHeight / 2;
+        context.DrawLine(RenderPalette.GridPen, new(LabelWidth, zero), new(LabelWidth + PlotWidth, zero));
+
+        if (timeline.SectionComparison is not { } comparison)
+        {
+            RenderPalette.Text(context, UiText.NotAvailable, new(8, 20), PixelsPerDip);
+            return;
+        }
+
+        var maximum = Math.Max(MinimumDeltaAxisExtentSeconds, comparison.Points.Max(point => Math.Abs(point.DeltaSeconds)));
+        RenderPalette.Text(context, $"±{maximum:F3}", new(8, 20), PixelsPerDip);
+        var halfHeight = Math.Max(0.5, zero - RowPadding);
+        var geometry = new StreamGeometry();
+        using (var path = geometry.Open())
+        {
+            var first = true;
+            foreach (var point in comparison.Points)
+            {
+                var position = new Point(ProjectX(point.Progress, timeline), zero - point.DeltaSeconds / maximum * halfHeight);
+                if (first) path.BeginFigure(position, false, false);
+                else path.LineTo(position, true, true);
+                first = false;
+            }
+        }
+        geometry.Freeze();
+        context.DrawGeometry(null, RenderPalette.CreatePen(RenderPalette.Delta, 1.5), geometry);
     }
 
     private double ProjectX(double progress, ReplayTimeline timeline) => LabelWidth +

@@ -18,24 +18,14 @@ public sealed class SectionAnalyzer(AnalysisOptions options)
     public SectionMetrics? Measure(TelemetryLap lap, TrackSection section)
     {
         if (section.CurvaturePeakProgress is not { } peak ||
-            !lap.TryAtProgress(section.EntryProgress, out var entry) ||
-            !lap.TryAtProgress(section.ExitProgress, out var exit) ||
-            !lap.TryAtProgress(peak, out var marker) ||
-            exit.TimeSeconds <= entry.TimeSeconds || marker.TimeSeconds < entry.TimeSeconds || marker.TimeSeconds > exit.TimeSeconds)
+            lap.GetContinuousSectionSamples(section) is not { } rows ||
+            !lap.TryAtProgress(peak, out var marker))
             return null;
 
-        var rows = new List<TelemetrySample> { entry };
-        var firstIndex = lap.FindTimeIndex(entry.TimeSeconds);
-        var lastIndex = lap.FindTimeIndex(exit.TimeSeconds);
-        for (var index = firstIndex + 1; index <= lastIndex; index++)
-        {
-            var sample = lap.Samples[index];
-            if (sample.TimeSeconds > entry.TimeSeconds && sample.TimeSeconds < exit.TimeSeconds)
-                rows.Add(sample);
-        }
-        rows.Add(exit);
-        for (var index = 1; index < rows.Count; index++)
-            if (!lap.IsContinuous(rows[index - 1], rows[index])) return null;
+        var entry = rows[0];
+        var exit = rows[^1];
+        if (marker.TimeSeconds < entry.TimeSeconds || marker.TimeSeconds > exit.TimeSeconds)
+            return null;
 
         var brakingAtEntry = entry.BrakePercent >= options.BrakeThresholdPercent;
         var brake = brakingAtEntry ? null : FirstSustained(rows, entry.TimeSeconds, sample => sample.BrakePercent >= options.BrakeThresholdPercent);

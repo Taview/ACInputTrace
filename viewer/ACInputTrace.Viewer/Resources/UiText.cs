@@ -155,4 +155,7 @@ public static class UiText
     public static string VelocityLegend => Get(nameof(VelocityLegend));
     public static string WhatToWorkOn => Get(nameof(WhatToWorkOn));
     public static string Zoom => Get(nameof(Zoom));
+    public static string SectionTotalVsGhost => Get(nameof(SectionTotalVsGhost));
+    public static string LapTotalVsGhost => Get(nameof(LapTotalVsGhost));
+    public static string SectionDeltaTrace => Get(nameof(SectionDeltaTrace));
 }

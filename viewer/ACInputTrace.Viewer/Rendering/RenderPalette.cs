@@ -18,6 +18,7 @@ internal static class RenderPalette
     public static readonly Brush Brake = ThemeBrushes.Get("BrakeBrush");
     public static readonly Brush Steering = ThemeBrushes.Get("SteeringBrush");
     public static readonly Brush Slip = ThemeBrushes.Get("SlipBrush");
+    public static readonly Brush Delta = ThemeBrushes.Get("DeltaBrush");
     public static readonly Brush Grid = ThemeBrushes.Get("ChartGridBrush");
     public static readonly Brush Muted = ThemeBrushes.Get("RenderTextBrush");
     public static readonly Brush Window = ThemeBrushes.Get("VehicleWindowBrush");

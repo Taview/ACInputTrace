@@ -86,8 +86,10 @@ public sealed record FrameReadout(
             $"{frame.Margins.LeftMeters:F2} m", $"{frame.Margins.RightMeters:F2} m",
             Number(frame.Motion.SideslipDegrees, "F1", "°"), Number(frame.GhostMotion?.SideslipDegrees, "F1", "°"),
             $"{Number(frame.Motion.LongitudinalG, "F2")} / {Number(frame.Motion.LateralG, "F2")}",
-            Number(frame.DeltaSeconds, "+0.000;-0.000;0.000", " s"), TimeSpan.FromSeconds(time).ToString(@"mm\:ss\.fff"));
+            FormatDelta(frame.DeltaSeconds), TimeSpan.FromSeconds(time).ToString(@"mm\:ss\.fff"));
     }
+
+    public static string FormatDelta(double? seconds) => Number(seconds, "+0.000;-0.000;0.000", " s");
 
     private static string Number(double? value, string format, string suffix = "") =>
         value is { } number ? number.ToString(format) + suffix : UiText.NotAvailable;

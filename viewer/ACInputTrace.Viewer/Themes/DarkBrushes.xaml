@@ -37,4 +37,6 @@
     <SolidColorBrush x:Key="FindingBrush" Color="#253646"/>
     <SolidColorBrush x:Key="AlternateRowBrush" Color="#223142"/>
     <SolidColorBrush x:Key="DeltaBrush" Color="#B4CBEC"/>
+    <SolidColorBrush x:Key="DeltaLossBrush" Color="#FA777C"/>
+    <SolidColorBrush x:Key="DeltaGainBrush" Color="#57D89B"/>
 </ResourceDictionary>

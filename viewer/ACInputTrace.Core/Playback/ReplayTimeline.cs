@@ -41,6 +41,20 @@ public sealed class ReplayTimeline
                 EndSeconds = inside[^1].TimeSeconds;
             }
         }
+        if (ghostLap is not null)
+        {
+            if (section.Number == 0)
+            {
+                if (selectedLap.Result.IsComplete && ghostLap.Result.IsComplete)
+                    TotalDeltaSeconds = (selectedLap.Result.Time - ghostLap.Result.Time).TotalSeconds;
+            }
+            else
+            {
+                SectionComparison = SectionTimeComparison.Create(selectedLap, ghostLap, section);
+                TotalDeltaSeconds = SectionComparison?.TotalDeltaSeconds;
+            }
+        }
+
         PeakSlip = motion.FindPeak(selectedLap, section);
         if (PeakSlip is { } peak && (peak.TimeSeconds < StartSeconds || peak.TimeSeconds > EndSeconds))
             PeakSlip = null;
@@ -53,6 +67,8 @@ public sealed class ReplayTimeline
     public double StartSeconds { get; }
     public double EndSeconds { get; }
     public SideslipEvent? PeakSlip { get; }
+    public SectionTimeComparison? SectionComparison { get; }
+    public double? TotalDeltaSeconds { get; }
 
     public ReplayFrame FrameAt(double timeSeconds, GhostSynchronization synchronization)
     {
