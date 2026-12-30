@@ -1,3 +1,5 @@
+using ACInputTrace.Viewer.Resources;
+using CommunityToolkit.Mvvm.Input;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -50,10 +52,15 @@ public sealed class TrackMap : LayeredDrawingSurface
     public bool ShowVectors { get => (bool)GetValue(ShowVectorsProperty); set => SetValue(ShowVectorsProperty, value); }
     public bool ShowAllLines { get => (bool)GetValue(ShowAllLinesProperty); set => SetValue(ShowAllLinesProperty, value); }
     public bool ShowSpline { get => (bool)GetValue(ShowSplineProperty); set => SetValue(ShowSplineProperty, value); }
-    public event Action<double>? ProgressRequested;
+    public static readonly DependencyProperty SeekCommandProperty = DependencyProperty.Register(nameof(SeekCommand),
+        typeof(ICommand), typeof(TrackMap), new PropertyMetadata(null));
+    public ICommand? SeekCommand { get => (ICommand?)GetValue(SeekCommandProperty); set => SetValue(SeekCommandProperty, value); }
+
+    public IRelayCommand FitCommand { get; }
 
     public TrackMap()
     {
+        FitCommand = new RelayCommand(Fit);
         StaticLayer.Transform = worldTransform;
         SizeChanged += (_, _) => ResizeScene();
         Cursor = Cursors.Hand;
@@ -164,17 +171,17 @@ public sealed class TrackMap : LayeredDrawingSurface
         var track = timeline.Session.Track;
         if (timeline.Section.Number == 0)
         {
-            mapLabels.Add((track.Points[0].Center, RenderPalette.FormatText("S/F", labelPixelsPerDip)));
+            mapLabels.Add((track.Points[0].Center, RenderPalette.FormatText(UiText.StartFinish, labelPixelsPerDip)));
             foreach (var candidate in timeline.Session.Sections)
                 if (candidate.CurvaturePeakProgress is { } progress)
                     mapLabels.Add((track.AtProgress(progress).Center, RenderPalette.FormatText(candidate.Name, labelPixelsPerDip)));
         }
         else
         {
-            mapLabels.Add((track.AtProgress(timeline.Section.EntryProgress).Left, RenderPalette.FormatText("Entry", labelPixelsPerDip, RenderPalette.Selected)));
+            mapLabels.Add((track.AtProgress(timeline.Section.EntryProgress).Left, RenderPalette.FormatText(UiText.Entry, labelPixelsPerDip, RenderPalette.Selected)));
             if (timeline.Section.CurvaturePeakProgress is { } progress)
-                mapLabels.Add((track.AtProgress(progress).Left, RenderPalette.FormatText("Curvature peak", labelPixelsPerDip, RenderPalette.Ghost)));
-            mapLabels.Add((track.AtProgress(timeline.Section.ExitProgress).Left, RenderPalette.FormatText("Exit", labelPixelsPerDip, RenderPalette.Velocity)));
+                mapLabels.Add((track.AtProgress(progress).Left, RenderPalette.FormatText(UiText.CurvaturePeak, labelPixelsPerDip, RenderPalette.Ghost)));
+            mapLabels.Add((track.AtProgress(timeline.Section.ExitProgress).Left, RenderPalette.FormatText(UiText.Exit, labelPixelsPerDip, RenderPalette.Velocity)));
         }
         var desiredMeters = 80 / camera.Scale;
         var decade = Math.Pow(10, Math.Floor(Math.Log10(desiredMeters)));
@@ -254,7 +261,7 @@ public sealed class TrackMap : LayeredDrawingSurface
         if (dragged || Timeline is not { } timeline) return;
         var position = camera.Unproject(e.GetPosition(this));
         var nearest = timeline.Session.Track.Points.MinBy(point => (point.Center - position).Length);
-        ProgressRequested?.Invoke(nearest.Progress);
+        if (SeekCommand?.CanExecute(nearest.Progress) == true) SeekCommand.Execute(nearest.Progress);
     }
 
     protected override void OnLostMouseCapture(MouseEventArgs e)

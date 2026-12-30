@@ -1,0 +1,440 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ACInputTrace" xml:space="preserve">
+    <value>ACInputTrace</value>
+  </data>
+  <data name="ACInputTraceTelemetryViewer" xml:space="preserve">
+    <value>ACInputTrace · Telemetry Viewer</value>
+  </data>
+  <data name="AiBoundariesLegend" xml:space="preserve">
+    <value>▬ AI boundaries</value>
+  </data>
+  <data name="AISpline" xml:space="preserve">
+    <value>AI spline</value>
+  </data>
+  <data name="AllLines" xml:space="preserve">
+    <value>All lines</value>
+  </data>
+  <data name="AtEntry" xml:space="preserve">
+    <value>At entry</value>
+  </data>
+  <data name="BestLapFormat" xml:space="preserve">
+    <value>Best L{0}: {1}</value>
+  </data>
+  <data name="DeltaToBestSeconds" xml:space="preserve">
+    <value>Δ best (s)</value>
+  </data>
+  <data name="BestSuffix" xml:space="preserve">
+    <value> · best</value>
+  </data>
+  <data name="BestValidLap" xml:space="preserve">
+    <value>Best valid lap</value>
+  </data>
+  <data name="Brake" xml:space="preserve">
+    <value>Brake</value>
+  </data>
+  <data name="BrakeAtPeakPercent" xml:space="preserve">
+    <value>Brake at peak (%)</value>
+  </data>
+  <data name="BrakeOnsetMeters" xml:space="preserve">
+    <value>Brake onset (m)</value>
+  </data>
+  <data name="HeadingLegend" xml:space="preserve">
+    <value>➝ Chassis heading</value>
+  </data>
+  <data name="CornerAnalysis" xml:space="preserve">
+    <value>Corner analysis</value>
+  </data>
+  <data name="CornerHeatmap" xml:space="preserve">
+    <value>Corner heatmap</value>
+  </data>
+  <data name="CornerReference" xml:space="preserve">
+    <value>{0} · reference L{1}</value>
+  </data>
+  <data name="CurvaturePeak" xml:space="preserve">
+    <value>Curvature peak</value>
+  </data>
+  <data name="OrientationDisclaimer" xml:space="preserve">
+    <value>Directions and car symbols are enlarged. Legacy car orientation may be estimated from movement. Margins use AI corridor offsets, not tyre edges or legal track limits.</value>
+  </data>
+  <data name="DistanceAlignedDelta" xml:space="preserve">
+    <value>Distance-aligned delta</value>
+  </data>
+  <data name="TraceExplanation" xml:space="preserve">
+    <value>Distance axis · solid selected / dashed ghost · signed steering and sideslip</value>
+  </data>
+  <data name="Entry" xml:space="preserve">
+    <value>Entry</value>
+  </data>
+  <data name="EntrySpeedKph" xml:space="preserve">
+    <value>Entry km/h</value>
+  </data>
+  <data name="Exit" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="ExitSpeedKph" xml:space="preserve">
+    <value>Exit km/h</value>
+  </data>
+  <data name="FastestValidSection" xml:space="preserve">
+    <value>Fastest valid section</value>
+  </data>
+  <data name="FastestValidSectionAsGhost" xml:space="preserve">
+    <value>Fastest valid section as ghost</value>
+  </data>
+  <data name="Fit" xml:space="preserve">
+    <value>Fit</value>
+  </data>
+  <data name="Follow" xml:space="preserve">
+    <value>Follow</value>
+  </data>
+  <data name="Gear" xml:space="preserve">
+    <value>Gear</value>
+  </data>
+  <data name="Ghost" xml:space="preserve">
+    <value>Ghost</value>
+  </data>
+  <data name="GhostLegend" xml:space="preserve">
+    <value>┄ Ghost</value>
+  </data>
+  <data name="GhostBrake" xml:space="preserve">
+    <value>Ghost brake</value>
+  </data>
+  <data name="GhostOff" xml:space="preserve">
+    <value>Ghost off</value>
+  </data>
+  <data name="GhostSideslip" xml:space="preserve">
+    <value>Ghost sideslip</value>
+  </data>
+  <data name="GhostSpeed" xml:space="preserve">
+    <value>Ghost speed</value>
+  </data>
+  <data name="GhostSummaryFormat" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="GhostThrottle" xml:space="preserve">
+    <value>Ghost throttle</value>
+  </data>
+  <data name="HeatmapCellDetails" xml:space="preserve">
+    <value>{0} · L{1}: {2:F3} s · reference L{3}</value>
+  </data>
+  <data name="HeatmapLegend" xml:space="preserve">
+    <value>Green ≤ {0:F2}s  ·  Olive &lt; {1:F2}s  ·  Amber &lt; {2:F2}s  ·  Red ≥ {2:F2}s  ·  Gray: unverified / missing</value>
+  </data>
+  <data name="ImportCancelled" xml:space="preserve">
+    <value>Import cancelled.</value>
+  </data>
+  <data name="ImportDialogTitle" xml:space="preserve">
+    <value>Import details</value>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>Telemetry import failed.</value>
+  </data>
+  <data name="ImportSummary" xml:space="preserve">
+    <value>{0} session(s) loaded · {1} import issue(s)</value>
+  </data>
+  <data name="IncludeInvalidPartialLaps" xml:space="preserve">
+    <value>Include invalid / partial laps</value>
+  </data>
+  <data name="Lap" xml:space="preserve">
+    <value>Lap</value>
+  </data>
+  <data name="LapReplay" xml:space="preserve">
+    <value>Lap replay</value>
+  </data>
+  <data name="LapTime" xml:space="preserve">
+    <value>Lap time</value>
+  </data>
+  <data name="LeftMargin" xml:space="preserve">
+    <value>Left margin</value>
+  </data>
+  <data name="EstimatedAcceleration" xml:space="preserve">
+    <value>Long. / lat. G (estimated)</value>
+  </data>
+  <data name="ManualGhostSummary" xml:space="preserve">
+    <value>Ghost: {0}</value>
+  </data>
+  <data name="MedianLoss" xml:space="preserve">
+    <value>Median +{0:F3} s</value>
+  </data>
+  <data name="MedianValidLap" xml:space="preserve">
+    <value>Median valid lap</value>
+  </data>
+  <data name="MinimumSpeedKph" xml:space="preserve">
+    <value>Min km/h</value>
+  </data>
+  <data name="MissingHeading" xml:space="preserve">
+    <value>Heading not recorded</value>
+  </data>
+  <data name="MissingReferenceColumn" xml:space="preserve">
+    <value>{0} · no verified reference</value>
+  </data>
+  <data name="MissingSectionGates" xml:space="preserve">
+    <value>Section gates missing or discontinuous.</value>
+  </data>
+  <data name="MissingSelectedMeasurement" xml:space="preserve">
+    <value>Selected lap has no continuous measurement for this section.</value>
+  </data>
+  <data name="NextFastestGhost" xml:space="preserve">
+    <value>{0} next-fastest</value>
+  </data>
+  <data name="NextRecordedSample" xml:space="preserve">
+    <value>Next recorded sample</value>
+  </data>
+  <data name="NoOtherValidGhost" xml:space="preserve">
+    <value>{0} ghost: no other verified valid lap</value>
+  </data>
+  <data name="NoRecorderFiles" xml:space="preserve">
+    <value>No recorder files were found in this folder.</value>
+  </data>
+  <data name="NoVerifiedBestLap" xml:space="preserve">
+    <value>No verified best lap</value>
+  </data>
+  <data name="NoVerifiedReference" xml:space="preserve">
+    <value>No verified valid reference.</value>
+  </data>
+  <data name="NotAvailable" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="NotEnoughMeasurements" xml:space="preserve">
+    <value>At least two valid, continuous measurements are needed to compare a corner.</value>
+  </data>
+  <data name="UnverifiedLapNote" xml:space="preserve">
+    <value>* Not verified complete and valid</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="AnalysisDisclaimer" xml:space="preserve">
+    <value>Offline analysis · ordinal curvature candidates, not verified apexes or official corner numbering · * lap not verified valid and complete</value>
+  </data>
+  <data name="OpenFolderEmptyState" xml:space="preserve">
+    <value>Open a telemetry folder</value>
+  </data>
+  <data name="OpenFolderPrompt" xml:space="preserve">
+    <value>Open a telemetry folder to begin.</value>
+  </data>
+  <data name="OpenTelemetryFolder" xml:space="preserve">
+    <value>Open telemetry folder</value>
+  </data>
+  <data name="OverviewPrompt" xml:space="preserve">
+    <value>Open a telemetry folder to review a session.</value>
+  </data>
+  <data name="Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="PeakBrakePercent" xml:space="preserve">
+    <value>Peak brake (%)</value>
+  </data>
+  <data name="PeakSlip" xml:space="preserve">
+    <value>Peak slip</value>
+  </data>
+  <data name="PeakSlipValue" xml:space="preserve">
+    <value>Peak slip {0:F1}°</value>
+  </data>
+  <data name="PersonalBest" xml:space="preserve">
+    <value>Personal best</value>
+  </data>
+  <data name="PersonalBestAbbreviation" xml:space="preserve">
+    <value>PB</value>
+  </data>
+  <data name="PersonalBestAuto" xml:space="preserve">
+    <value>Personal best (auto)</value>
+  </data>
+  <data name="PhaseComparison" xml:space="preserve">
+    <value>Entry → peak {0} s · peak → exit {1} s
+</value>
+  </data>
+  <data name="PlanarSideslip" xml:space="preserve">
+    <value>Planar sideslip</value>
+  </data>
+  <data name="Play" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="PreviousRecordedSample" xml:space="preserve">
+    <value>Previous recorded sample</value>
+  </data>
+  <data name="RankBySelectedLapLoss" xml:space="preserve">
+    <value>Rank by selected lap loss</value>
+  </data>
+  <data name="PriorityExplanation" xml:space="preserve">
+    <value>Ranked by typical time loss across valid laps, or by the selected lap. Phase and speed differences are measurements, not causal judgments.</value>
+  </data>
+  <data name="Rate" xml:space="preserve">
+    <value>Rate</value>
+  </data>
+  <data name="ReadingTelemetry" xml:space="preserve">
+    <value>Reading telemetry…</value>
+  </data>
+  <data name="ReferenceColumn" xml:space="preserve">
+    <value>{0} · fastest valid L{1} ({2:F3} s)
+{3} measured valid laps</value>
+  </data>
+  <data name="Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="RightMargin" xml:space="preserve">
+    <value>Right margin</value>
+  </data>
+  <data name="SavedFolderUnavailable" xml:space="preserve">
+    <value>The saved telemetry folder is unavailable. Select another folder.</value>
+  </data>
+  <data name="Section" xml:space="preserve">
+    <value>Section</value>
+  </data>
+  <data name="SelectLap" xml:space="preserve">
+    <value>Select a lap.</value>
+  </data>
+  <data name="SelectTelemetryFolder" xml:space="preserve">
+    <value>Select telemetry folder</value>
+  </data>
+  <data name="SelectValidLap" xml:space="preserve">
+    <value>Select a verified valid lap for phase comparison.</value>
+  </data>
+  <data name="SelectedLap" xml:space="preserve">
+    <value>Selected L{0}</value>
+  </data>
+  <data name="SelectedLapLegend" xml:space="preserve">
+    <value>▬ Selected lap</value>
+  </data>
+  <data name="SelectedLapSummary" xml:space="preserve">
+    <value>Selected L{0} · {1} · {2} s vs session best</value>
+  </data>
+  <data name="SelectedLoss" xml:space="preserve">
+    <value>Selected {0} s</value>
+  </data>
+  <data name="SelectedMinusGhostNegativeIsFaster" xml:space="preserve">
+    <value>Selected minus ghost · negative is faster</value>
+  </data>
+  <data name="SelectedSpeed" xml:space="preserve">
+    <value>Selected speed</value>
+  </data>
+  <data name="SelectedUnavailable" xml:space="preserve">
+    <value>Selected —</value>
+  </data>
+  <data name="SelectedVersusBest" xml:space="preserve">
+    <value>Selected vs best</value>
+  </data>
+  <data name="Session" xml:space="preserve">
+    <value>Session</value>
+  </data>
+  <data name="SessionBest" xml:space="preserve">
+    <value>Session best</value>
+  </data>
+  <data name="SessionBestAuto" xml:space="preserve">
+    <value>Session best (auto)</value>
+  </data>
+  <data name="SessionOverview" xml:space="preserve">
+    <value>Session overview</value>
+  </data>
+  <data name="SessionSummaryFormat" xml:space="preserve">
+    <value>{0} recorded · {1} valid completed · {2} · {3}</value>
+  </data>
+  <data name="SettingsReadFailed" xml:space="preserve">
+    <value>Could not read saved viewer settings. Select a telemetry folder.</value>
+  </data>
+  <data name="SettingsWriteFailed" xml:space="preserve">
+    <value>Could not save viewer settings.</value>
+  </data>
+  <data name="Sideslip" xml:space="preserve">
+    <value>Sideslip</value>
+  </data>
+  <data name="Speed" xml:space="preserve">
+    <value>Speed</value>
+  </data>
+  <data name="SpeedBrakeComparison" xml:space="preserve">
+    <value>Min speed {0} km/h · exit speed {1} km/h · brake at peak {2} pp</value>
+  </data>
+  <data name="StartFinish" xml:space="preserve">
+    <value>S/F</value>
+  </data>
+  <data name="StartOfSection" xml:space="preserve">
+    <value>Start of section</value>
+  </data>
+  <data name="Steering" xml:space="preserve">
+    <value>Steering</value>
+  </data>
+  <data name="Synchronization" xml:space="preserve">
+    <value>Sync</value>
+  </data>
+  <data name="SynchronizedTraces" xml:space="preserve">
+    <value>Synchronized traces</value>
+  </data>
+  <data name="ThisSessionSuffix" xml:space="preserve">
+    <value> · this session</value>
+  </data>
+  <data name="Throttle" xml:space="preserve">
+    <value>Throttle</value>
+  </data>
+  <data name="ThrottlePickupMeters" xml:space="preserve">
+    <value>Throttle pickup (m)</value>
+  </data>
+  <data name="HeatmapExplanation" xml:space="preserve">
+    <value>Time lost (seconds) against the fastest valid lap for each corner. Select a cell to replay it against its reference.</value>
+  </data>
+  <data name="TimeSeconds" xml:space="preserve">
+    <value>Time (s)</value>
+  </data>
+  <data name="TrackProgress" xml:space="preserve">
+    <value>Track progress</value>
+  </data>
+  <data name="UnverifiedLapSuffix" xml:space="preserve">
+    <value> · lap not verified valid and complete</value>
+  </data>
+  <data name="UnverifiedSelection" xml:space="preserve">
+    <value>L{0}* is not verified valid and complete; shown for inspection only.</value>
+  </data>
+  <data name="ValidLapSpread" xml:space="preserve">
+    <value>Valid lap spread</value>
+  </data>
+  <data name="ValidRecorded" xml:space="preserve">
+    <value>Valid / recorded</value>
+  </data>
+  <data name="Vectors" xml:space="preserve">
+    <value>Vectors</value>
+  </data>
+  <data name="VehicleOrientation" xml:space="preserve">
+    <value>Vehicle orientation</value>
+  </data>
+  <data name="VelocityLegend" xml:space="preserve">
+    <value>➝ Velocity</value>
+  </data>
+  <data name="WhatToWorkOn" xml:space="preserve">
+    <value>What to work on</value>
+  </data>
+  <data name="ReplayInteractionHint" xml:space="preserve">
+    <value>Wheel: zoom · drag track: pan · click track or chart: seek</value>
+  </data>
+  <data name="OrientationLegend" xml:space="preserve">
+    <value>White: heading · Green: travel direction</value>
+  </data>
+  <data name="Zoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="ApproachTimeDifference" xml:space="preserve">
+    <value>Entry → curvature peak</value>
+  </data>
+  <data name="DepartureTimeDifference" xml:space="preserve">
+    <value>Curvature peak → exit</value>
+  </data>
+  <data name="ExitSpeed" xml:space="preserve">
+    <value>Exit speed</value>
+  </data>
+  <data name="BrakeOnsetDifference" xml:space="preserve">
+    <value>Brake onset (+ later)</value>
+  </data>
+  <data name="BrakeAtCurvaturePeak" xml:space="preserve">
+    <value>Brake at curvature peak</value>
+  </data>
+</root>

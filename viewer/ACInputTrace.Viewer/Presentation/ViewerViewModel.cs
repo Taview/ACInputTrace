@@ -1,20 +1,18 @@
-using System.ComponentModel;
-using System.IO;
 using System.Runtime.CompilerServices;
 using ACInputTrace.Core.Analysis;
-using ACInputTrace.Core.Import;
 using ACInputTrace.Core.Model;
 using ACInputTrace.Core.Playback;
+using ACInputTrace.Viewer.Resources;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace ACInputTrace.Viewer.Presentation;
 
-public sealed class ViewerViewModel : INotifyPropertyChanged
+public sealed class ViewerViewModel : ObservableObject
 {
     private static readonly TimeSpan ReadoutInterval = TimeSpan.FromMilliseconds(80);
-    private readonly SessionImporter importer;
     private readonly MotionAnalyzer motion;
     private readonly SectionAnalyzer analyzer;
-    private readonly SessionAnalyzer sessionAnalyzer;
     private readonly GhostReferenceSelector ghostSelector;
     private IReadOnlyList<GhostReference> ghostCandidates = [];
     private IReadOnlyDictionary<RecordingSession, SessionAnalysis> sessionAnalyses = new Dictionary<RecordingSession, SessionAnalysis>();
@@ -30,22 +28,73 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
     private bool changingSession;
     private bool isPlaying;
     private bool updatingTimeline;
-    private bool isBusy;
     private bool includeInvalid = true;
     private double position;
     private double rate = 1;
     private TimeSpan readoutElapsed;
 
-    public ViewerViewModel(AnalysisOptions options)
+    private const int OverviewTabIndex = 0;
+    private const int ReplayWorkspaceTabIndex = 1;
+    private const int SynchronizedTracesTabIndex = 0;
+    private const double PeakReviewZoom = 3;
+    private int workspaceTabIndex;
+    private int replayTabIndex;
+    private double mapZoom = 1;
+    private bool followCar;
+    private bool showVectors = true;
+    private bool showAllLines;
+    private bool showSpline;
+
+    public ViewerViewModel(SessionImportViewModel import, MotionAnalyzer motion,
+        SectionAnalyzer analyzer, GhostReferenceSelector ghostSelector)
     {
-        importer = new(options);
-        motion = new(options);
-        analyzer = new(options);
-        sessionAnalyzer = new(analyzer);
-        ghostSelector = new(new(options));
+        Import = import;
+        this.motion = motion;
+        this.analyzer = analyzer;
+        this.ghostSelector = ghostSelector;
+        TogglePlaybackCommand = new RelayCommand(TogglePlayback, () => CanPlay);
+        RestartCommand = new RelayCommand(() => Seek(RangeStartSeconds), () => HasSession);
+        PreviousSampleCommand = new RelayCommand(() => Step(-1), () => HasSession);
+        NextSampleCommand = new RelayCommand(() => Step(1), () => HasSession);
+        SeekProgressCommand = new RelayCommand<double>(SeekProgress);
+        SeekPeakCommand = new RelayCommand(ReviewPeak, () => CanSeekPeak);
+        UseFastestSectionCommand = new RelayCommand(UseFastestSection, () => CanUseFastest);
+        ReviewCornerCommand = new RelayCommand<CornerReview>(review =>
+        {
+            if (review is not null) ReviewCorner(review);
+        });
+        Import.Loading += Pause;
+        Import.Completed += ApplyImport;
     }
 
-    public event PropertyChangedEventHandler? PropertyChanged;
+    public SessionImportViewModel Import { get; }
+    public IRelayCommand TogglePlaybackCommand { get; }
+    public IRelayCommand RestartCommand { get; }
+    public IRelayCommand PreviousSampleCommand { get; }
+    public IRelayCommand NextSampleCommand { get; }
+    public IRelayCommand<double> SeekProgressCommand { get; }
+    public IRelayCommand SeekPeakCommand { get; }
+    public IRelayCommand UseFastestSectionCommand { get; }
+    public IRelayCommand<CornerReview> ReviewCornerCommand { get; }
+
+    public int WorkspaceTabIndex
+    {
+        get => workspaceTabIndex;
+        set
+        {
+            if (!SetProperty(ref workspaceTabIndex, value)) return;
+            Notify(nameof(IsReplaySelected));
+            if (value == OverviewTabIndex) Pause();
+        }
+    }
+    public bool IsReplaySelected => WorkspaceTabIndex == ReplayWorkspaceTabIndex;
+    public int ReplayTabIndex { get => replayTabIndex; set => SetProperty(ref replayTabIndex, value); }
+    public double MapZoom { get => mapZoom; set => SetProperty(ref mapZoom, value); }
+    public bool FollowCar { get => followCar; set => SetProperty(ref followCar, value); }
+    public bool ShowVectors { get => showVectors; set => SetProperty(ref showVectors, value); }
+    public bool ShowAllLines { get => showAllLines; set => SetProperty(ref showAllLines, value); }
+    public bool ShowSpline { get => showSpline; set => SetProperty(ref showSpline, value); }
+
     public IReadOnlyList<RecordingSession> Sessions { get; private set; } = [];
     public IReadOnlyList<LapChoice> LapChoices { get; private set; } = [];
     public IReadOnlyList<GhostChoice> GhostChoices { get; private set; } = [];
@@ -54,9 +103,9 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
     public IReadOnlyList<FindingDisplay> Findings { get; private set; } = [];
     public SessionOverviewDisplay? Overview { get; private set; }
     public IReadOnlyList<CornerPriority> CornerPriorities { get; private set; } = [];
-    public string HeatmapLegend => CornerHeatmapPalette.Legend;
-    public string OverviewSelection => Overview?.DescribeSelection(selectedLap?.Lap) ?? "Open a telemetry folder to review a session.";
-    public string PriorityStatus => CornerPriorities.Count == 0 ? "At least two valid, continuous measurements are needed to compare a corner." : "";
+    public string HeatmapLegend => CornerHeatmapScale.Legend;
+    public string OverviewSelection => Overview?.DescribeSelection(selectedLap?.Lap) ?? UiText.OverviewPrompt;
+    public string PriorityStatus => CornerPriorities.Count == 0 ? UiText.NotEnoughMeasurements : "";
     public bool CanRankSelectedLap => selectedLap?.Lap?.Result.IsReferenceEligible == true;
     public bool RankBySelectedLap
     {
@@ -75,20 +124,18 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
     public ReplayTimeline? Timeline { get; private set; }
     public ReplayFrame? Frame { get; private set; }
     public FrameReadout Readout { get; private set; } = FrameReadout.Empty;
-    public string ImportStatus { get; private set; } = "Open the recorder's telemetry folder to begin.";
-    public string ImportDetails { get; private set; } = "";
     public string GhostSummary { get; private set; } = "";
-    public string SessionSummary => session is null ? "" :
-        $"{session.Laps.Count} recorded · {session.Laps.Count(lap => lap.Result.IsReferenceEligible)} valid completed · " +
-        $"{(session.BestLap is { } best ? $"Best L{best.Number}: {best.Result.Time:mm\\:ss\\.fff}" : "No verified best lap")} · {session.GeometryDescription}";
+    public string SessionSummary => session is null ? "" : string.Format(UiText.SessionSummaryFormat,
+        session.Laps.Count, session.Laps.Count(lap => lap.Result.IsReferenceEligible),
+        session.BestLap is { } best ? string.Format(UiText.BestLapFormat, best.Number, best.Result.Time.ToString(@"mm\:ss\.fff")) : UiText.NoVerifiedBestLap,
+        session.GeometryDescription);
     public bool HasSession => Timeline is not null;
-    public bool CanLoad => !isBusy;
     public bool CanPlay => Timeline is { } timeline && timeline.EndSeconds > timeline.StartSeconds;
     public bool CanSeekPeak => Timeline?.PeakSlip is not null;
     public bool CanUseFastest => FastestSectionLap() is not null;
-    public string PeakText => Timeline?.PeakSlip is { } peak ? $"Peak slip {Math.Abs(peak.Degrees):F1}°" : "Peak slip";
-    public string PlayText => isPlaying ? "Pause" : "Play";
-    public string RangeEnd => Timeline is { } timeline ? TimeSpan.FromSeconds(timeline.EndSeconds).ToString(@"mm\:ss\.fff") : "—";
+    public string PeakText => Timeline?.PeakSlip is { } peak ? string.Format(UiText.PeakSlipValue, Math.Abs(peak.Degrees)) : UiText.PeakSlip;
+    public string PlayText => isPlaying ? UiText.Pause : UiText.Play;
+    public string RangeEnd => Timeline is { } timeline ? TimeSpan.FromSeconds(timeline.EndSeconds).ToString(@"mm\:ss\.fff") : UiText.NotAvailable;
     public double RangeStartSeconds => Timeline?.StartSeconds ?? 0;
     public double RangeEndSeconds => Timeline?.EndSeconds ?? 1;
 
@@ -191,45 +238,16 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
         }
     }
 
-    public async Task LoadAsync(string folder, CancellationToken cancellationToken)
+    private void ApplyImport(LoadedSessions? loaded)
     {
-        if (isBusy) return;
-        Pause();
-        isBusy = true;
-        ImportStatus = "Reading telemetry recordings…";
-        Notify(nameof(CanLoad), nameof(ImportStatus));
-        try
+        if (loaded is { Result.Sessions.Count: > 0 })
         {
-            var (result, analyses) = await Task.Run(() =>
-            {
-                var imported = importer.LoadFolder(folder, cancellationToken);
-                var reports = imported.Sessions.ToDictionary(recording => recording,
-                    recording => sessionAnalyzer.Analyze(recording, cancellationToken));
-                return (imported, reports);
-            }, cancellationToken);
-            if (result.Sessions.Count > 0)
-            {
-                sessionAnalyses = analyses;
-                Sessions = result.Sessions;
-                Notify(nameof(Sessions));
-                SelectedSession = Sessions[0];
-            }
-            ImportStatus = $"{result.Sessions.Count} session(s) loaded · {result.Issues.Count} import issue(s)";
-            ImportDetails = string.Join(Environment.NewLine, result.Issues.Select(issue => $"{issue.FileName}: {issue.Message}"));
-            if (result.Sessions.Count == 0 && result.Issues.Count == 0)
-                ImportDetails = "No recorder lap CSV files were found in this folder.";
+            sessionAnalyses = loaded.Analyses;
+            Sessions = loaded.Result.Sessions;
+            Notify(nameof(Sessions));
+            SelectedSession = Sessions[0];
         }
-        catch (OperationCanceledException) { ImportStatus = "Import cancelled."; }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            ImportStatus = "Import failed.";
-            ImportDetails = exception.Message;
-        }
-        finally
-        {
-            isBusy = false;
-            Notify(nameof(CanLoad), nameof(ImportStatus), nameof(ImportDetails));
-        }
+        if (HasSession) WorkspaceTabIndex = OverviewTabIndex;
     }
 
     public void TogglePlayback()
@@ -271,9 +289,13 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
         if (Timeline?.TimeAtProgress(progress) is { } time) Seek(time);
     }
 
-    public void SeekPeak()
+    private void ReviewPeak()
     {
-        if (Timeline?.PeakSlip is { } peak) Seek(peak.TimeSeconds);
+        if (Timeline?.PeakSlip is not { } peak) return;
+        Seek(peak.TimeSeconds);
+        FollowCar = true;
+        ShowVectors = true;
+        MapZoom = Math.Max(MapZoom, PeakReviewZoom);
     }
 
     public void Step(int direction)
@@ -301,6 +323,8 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
         Notify(nameof(SelectedLap), nameof(SelectedGhost), nameof(SelectedSection));
         UpdateOverviewSelection();
         RebuildTimeline(section.EntryProgress);
+        WorkspaceTabIndex = ReplayWorkspaceTabIndex;
+        ReplayTabIndex = SynchronizedTracesTabIndex;
     }
 
     private GhostChoice FindManualGhost(TelemetryLap? lap) => lap is null ? GhostChoice.Off :
@@ -315,11 +339,11 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
             var best = FindBest();
             var reviewingBest = ReferenceEquals(best?.Lap, lap);
             activeGhost = reviewingBest ? FindBest(lap) : best;
-            var source = sessionOnly ? "Session" : "PB";
-            var label = reviewingBest ? $"{source} next-fastest" : sessionOnly ? "Session best" : "Personal best";
+            var source = sessionOnly ? UiText.Session : UiText.PersonalBestAbbreviation;
+            var label = reviewingBest ? string.Format(UiText.NextFastestGhost, source) : sessionOnly ? UiText.SessionBest : UiText.PersonalBest;
             GhostSummary = activeGhost is { } reference
-                ? $"{label}: {GhostChoice.Describe(reference, current)}"
-                : $"{source} ghost: no other verified valid lap";
+                ? string.Format(UiText.GhostSummaryFormat, label, GhostChoice.Describe(reference, current))
+                : string.Format(UiText.NoOtherValidGhost, source);
 
             GhostReference? FindBest(TelemetryLap? excluded = null) => sessionOnly
                 ? ghostSelector.SessionBest(ghostCandidates, current, excluded)
@@ -329,7 +353,7 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
         {
             activeGhost = selectedGhost?.Reference;
             GhostSummary = activeGhost is { } reference
-                ? $"Ghost: {GhostChoice.Describe(reference, current)}" : "Ghost off";
+                ? string.Format(UiText.ManualGhostSummary, GhostChoice.Describe(reference, current)) : UiText.GhostOff;
         }
         Notify(nameof(GhostSummary));
     }
@@ -357,6 +381,11 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
             position = progress is { } distance ? Timeline.TimeAtProgress(distance) ?? Timeline.StartSeconds : Timeline.StartSeconds;
             Notify(nameof(Timeline), nameof(HasSession), nameof(CanPlay), nameof(CanSeekPeak), nameof(PeakText),
                 nameof(RangeStartSeconds), nameof(RangeEndSeconds), nameof(RangeEnd));
+            TogglePlaybackCommand.NotifyCanExecuteChanged();
+            RestartCommand.NotifyCanExecuteChanged();
+            PreviousSampleCommand.NotifyCanExecuteChanged();
+            NextSampleCommand.NotifyCanExecuteChanged();
+            SeekPeakCommand.NotifyCanExecuteChanged();
             RefreshFrame(true);
         }
         finally { updatingTimeline = false; }
@@ -405,19 +434,20 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
                 .Select(lap => SectionRow.From(lap, Metrics(lap), bestMetrics, session.Track.LengthMeters)).ToArray();
             var findings = new List<FindingDisplay>();
             if (best is not null && bestMetrics is not null)
-                findings.Add(new("Fastest valid section", $"L{best.Number} · {bestMetrics.DurationSeconds:F3} s"));
+                findings.Add(new(UiText.FastestValidSection, $"L{best.Number} · {bestMetrics.DurationSeconds:F3} s"));
             var selected = selectedLap?.Lap is { } lap ? Metrics(lap) : null;
             var ghost = activeGhost?.Lap is { } ghostLap ? Metrics(ghostLap) : null;
             if (selected is not null && bestMetrics is not null)
-                findings.Add(new("Selected vs best", $"{selected.DurationSeconds - bestMetrics.DurationSeconds:+0.000;-0.000;0.000} s"));
+                findings.Add(new(UiText.SelectedVersusBest, $"{selected.DurationSeconds - bestMetrics.DurationSeconds:+0.000;-0.000;0.000} s"));
             if (selected is not null && ghost is not null)
                 findings.AddRange(analyzer.Compare(selected, ghost, session.Track.LengthMeters).Select(FindingDisplay.From));
             Findings = findings.AsReadOnly();
         }
         Notify(nameof(CornerRows), nameof(Findings), nameof(CanUseFastest));
+        UseFastestSectionCommand.NotifyCanExecuteChanged();
     }
 
-    private void Notify([CallerMemberName] string property = "") => PropertyChanged?.Invoke(this, new(property));
+    private void Notify([CallerMemberName] string property = "") => OnPropertyChanged(property);
     private void Notify(string first, string second, params string[] remaining)
     {
         Notify(first);

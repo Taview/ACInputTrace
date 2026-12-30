@@ -1,3 +1,4 @@
+using ACInputTrace.Viewer.Resources;
 using ACInputTrace.Core.Analysis;
 using ACInputTrace.Core.Model;
 using ACInputTrace.Core.Playback;
@@ -15,15 +16,15 @@ public sealed record SectionRow(string Lap, string Time, string Delta, string En
 {
     public static SectionRow From(TelemetryLap lap, SectionMetrics? metrics, SectionMetrics? best, double length)
     {
-        if (metrics is null) return new(new LapChoice(lap).ShortLabel, "—", "—", "—", "—", "—", "—", "—", "—", "—");
+        if (metrics is null) return new(new LapChoice(lap).ShortLabel, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable);
         return new(new LapChoice(lap).ShortLabel, $"{metrics.DurationSeconds:F3}",
-            best is null ? "—" : FormatSigned(metrics.DurationSeconds - best.DurationSeconds, "0.000"),
+            best is null ? UiText.NotAvailable : FormatSigned(metrics.DurationSeconds - best.DurationSeconds, "0.000"),
             $"{metrics.EntrySpeedKph:F1}", $"{metrics.MinimumSpeedKph:F1}", $"{metrics.ExitSpeedKph:F1}",
-            metrics.BrakingAtEntry ? "At entry" : Format(metrics.BrakeOnsetProgress * length, "F1"),
+            metrics.BrakingAtEntry ? UiText.AtEntry : Format(metrics.BrakeOnsetProgress * length, "F1"),
             $"{metrics.PeakBrakePercent:F1}", $"{metrics.BrakeAtPeakPercent:F1}", Format(metrics.ThrottlePickupProgress * length, "F1"));
     }
 
-    private static string Format(double? value, string format) => value?.ToString(format) ?? "—";
+    private static string Format(double? value, string format) => value?.ToString(format) ?? UiText.NotAvailable;
     private static string FormatSigned(double value, string format) => value.ToString("+" + format + ";-" + format + ";" + format);
 }
 
@@ -40,7 +41,16 @@ public sealed record FindingDisplay(string Title, string Value)
             FindingUnit.PercentagePoints => "pp",
             _ => ""
         };
-        return new(finding.Label, finding.Difference.ToString($"+{precision};-{precision};{precision}") + " " + unit);
+        var title = finding.Kind switch
+        {
+            FindingKind.ApproachTimeDifference => UiText.ApproachTimeDifference,
+            FindingKind.DepartureTimeDifference => UiText.DepartureTimeDifference,
+            FindingKind.ExitSpeedDifference => UiText.ExitSpeed,
+            FindingKind.BrakeOnsetDifference => UiText.BrakeOnsetDifference,
+            FindingKind.BrakeAtPeakDifference => UiText.BrakeAtCurvaturePeak,
+            _ => throw new ArgumentOutOfRangeException(nameof(finding))
+        };
+        return new(title, finding.Difference.ToString($"+{precision};-{precision};{precision}") + " " + unit);
     }
 }
 
@@ -49,8 +59,8 @@ public sealed record FrameReadout(
     string Steering, string Gear, string Distance, string LeftMargin, string RightMargin, string Slip,
     string GhostSlip, string GForce, string Delta, string Time)
 {
-    public static FrameReadout Empty { get; } = new("—", "—", "—", "—", "—", "—", "—", "—", "—",
-        "—", "—", "—", "—", "—", "—", "—");
+    public static FrameReadout Empty { get; } = new(UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable,
+        UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable);
 
     public static FrameReadout From(ReplayFrame frame, double trackLengthMeters, double time)
     {
@@ -67,5 +77,5 @@ public sealed record FrameReadout(
     }
 
     private static string Number(double? value, string format, string suffix = "") =>
-        value is { } number ? number.ToString(format) + suffix : "—";
+        value is { } number ? number.ToString(format) + suffix : UiText.NotAvailable;
 }

@@ -7,11 +7,11 @@ public sealed record SectionMetrics(
     double PeakBrakePercent, double BrakeAtPeakPercent, double? BrakeOnsetProgress, bool BrakingAtEntry,
     double? ThrottlePickupProgress, double ApproachSeconds, double DepartureSeconds);
 
-public enum FindingKind { TimeDifference, ExitSpeedDifference, BrakeOnsetDifference, BrakeAtPeakDifference }
+public enum FindingKind { ApproachTimeDifference, DepartureTimeDifference, ExitSpeedDifference, BrakeOnsetDifference, BrakeAtPeakDifference }
 public enum FindingUnit { Seconds, KilometersPerHour, Meters, PercentagePoints }
 
 /// <summary>Measured comparisons, not causal judgments about driver intent or grip.</summary>
-public sealed record DiagnosticFinding(FindingKind Kind, string Label, double Difference, FindingUnit Unit);
+public sealed record DiagnosticFinding(FindingKind Kind, double Difference, FindingUnit Unit);
 
 public sealed class SectionAnalyzer(AnalysisOptions options)
 {
@@ -49,21 +49,21 @@ public sealed class SectionAnalyzer(AnalysisOptions options)
     {
         var findings = new List<DiagnosticFinding>
         {
-            new(FindingKind.TimeDifference, "Entry → curvature peak", selected.ApproachSeconds - reference.ApproachSeconds, FindingUnit.Seconds),
-            new(FindingKind.TimeDifference, "Curvature peak → exit", selected.DepartureSeconds - reference.DepartureSeconds, FindingUnit.Seconds)
+            new(FindingKind.ApproachTimeDifference, selected.ApproachSeconds - reference.ApproachSeconds, FindingUnit.Seconds),
+            new(FindingKind.DepartureTimeDifference, selected.DepartureSeconds - reference.DepartureSeconds, FindingUnit.Seconds)
         };
         var exitSpeed = selected.ExitSpeedKph - reference.ExitSpeedKph;
         if (Math.Abs(exitSpeed) >= options.MinimumExitSpeedDifferenceKph)
-            findings.Add(new(FindingKind.ExitSpeedDifference, "Exit speed", exitSpeed, FindingUnit.KilometersPerHour));
+            findings.Add(new(FindingKind.ExitSpeedDifference, exitSpeed, FindingUnit.KilometersPerHour));
         if (selected.BrakeOnsetProgress is { } selectedBrake && reference.BrakeOnsetProgress is { } referenceBrake)
         {
             var difference = (selectedBrake - referenceBrake) * lengthMeters;
             if (Math.Abs(difference) >= options.MinimumBrakeOnsetDifferenceMeters)
-                findings.Add(new(FindingKind.BrakeOnsetDifference, "Brake onset (+ later)", difference, FindingUnit.Meters));
+                findings.Add(new(FindingKind.BrakeOnsetDifference, difference, FindingUnit.Meters));
         }
         var brakeDifference = selected.BrakeAtPeakPercent - reference.BrakeAtPeakPercent;
         if (Math.Abs(brakeDifference) >= options.MinimumBrakeDifferencePercent)
-            findings.Add(new(FindingKind.BrakeAtPeakDifference, "Brake at curvature peak", brakeDifference, FindingUnit.PercentagePoints));
+            findings.Add(new(FindingKind.BrakeAtPeakDifference, brakeDifference, FindingUnit.PercentagePoints));
         return findings.AsReadOnly();
     }
 

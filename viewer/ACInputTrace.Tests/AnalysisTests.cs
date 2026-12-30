@@ -79,7 +79,7 @@ public sealed class AnalysisTests
         Assert.Equal(0.6, selected.ThrottlePickupProgress!.Value, 7);
         Assert.Equal(60, selected.PeakBrakePercent, 7);
         Assert.Contains(analyzer.Compare(selected, reference, 1000),
-            finding => finding.Kind == FindingKind.TimeDifference && Math.Abs(finding.Difference - 0.6) < 0.00001);
+            finding => finding.Kind == FindingKind.ApproachTimeDifference && Math.Abs(finding.Difference - 0.6) < 0.00001);
     }
 
     [Fact]

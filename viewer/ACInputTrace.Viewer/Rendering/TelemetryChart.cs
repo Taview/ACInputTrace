@@ -1,3 +1,4 @@
+using ACInputTrace.Viewer.Resources;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -18,11 +19,11 @@ public sealed class TelemetryChart : LayeredDrawingSurface
 
     private static readonly Trace[] Traces =
     [
-        new("Speed", RenderPalette.Selected, false, 250, (sample, _) => sample.SpeedKph),
-        new("Brake", RenderPalette.Brake, false, 100, (sample, _) => sample.BrakePercent),
-        new("Throttle", RenderPalette.Velocity, false, 100, (sample, _) => sample.ThrottlePercent),
-        new("Steering", RenderPalette.Steering, true, 180, (sample, _) => sample.SteeringDegrees),
-        new("Sideslip", RenderPalette.Slip, true, 20, (sample, timeline) => timeline.SideslipDegrees(sample))
+        new(UiText.Speed, RenderPalette.Selected, false, 250, (sample, _) => sample.SpeedKph),
+        new(UiText.Brake, RenderPalette.Brake, false, 100, (sample, _) => sample.BrakePercent),
+        new(UiText.Throttle, RenderPalette.Velocity, false, 100, (sample, _) => sample.ThrottlePercent),
+        new(UiText.Steering, RenderPalette.Steering, true, 180, (sample, _) => sample.SteeringDegrees),
+        new(UiText.Sideslip, RenderPalette.Slip, true, 20, (sample, timeline) => timeline.SideslipDegrees(sample))
     ];
 
     public static readonly DependencyProperty TimelineProperty = DependencyProperty.Register(nameof(Timeline), typeof(ReplayTimeline),
@@ -32,7 +33,9 @@ public sealed class TelemetryChart : LayeredDrawingSurface
 
     public ReplayTimeline? Timeline { get => (ReplayTimeline?)GetValue(TimelineProperty); set => SetValue(TimelineProperty, value); }
     public ReplayFrame? Frame { get => (ReplayFrame?)GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
-    public event Action<double>? ProgressRequested;
+    public static readonly DependencyProperty SeekCommandProperty = DependencyProperty.Register(nameof(SeekCommand),
+        typeof(ICommand), typeof(TelemetryChart), new PropertyMetadata(null));
+    public ICommand? SeekCommand { get => (ICommand?)GetValue(SeekCommandProperty); set => SetValue(SeekCommandProperty, value); }
 
     public TelemetryChart()
     {
@@ -147,6 +150,7 @@ public sealed class TelemetryChart : LayeredDrawingSurface
     {
         if (Timeline is not { } timeline) return;
         var fraction = Math.Clamp((point.X - LabelWidth) / PlotWidth, 0, 1);
-        ProgressRequested?.Invoke(timeline.Section.EntryProgress + fraction * (timeline.Section.ExitProgress - timeline.Section.EntryProgress));
+        var progress = timeline.Section.EntryProgress + fraction * (timeline.Section.ExitProgress - timeline.Section.EntryProgress);
+        if (SeekCommand?.CanExecute(progress) == true) SeekCommand.Execute(progress);
     }
 }

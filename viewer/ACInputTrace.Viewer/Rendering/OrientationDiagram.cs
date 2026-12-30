@@ -1,3 +1,4 @@
+using ACInputTrace.Viewer.Resources;
 using System.Windows;
 using System.Windows.Media;
 using ACInputTrace.Core.Model;
@@ -22,7 +23,7 @@ public sealed class OrientationDiagram : FrameworkElement
         if (Frame is not { } frame) return;
         if (frame.Motion.Heading is null)
         {
-            RenderPalette.Text(context, "Heading not recorded", new(10, center.Y + 10), VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            RenderPalette.Text(context, UiText.MissingHeading, new(10, center.Y + 10), VisualTreeHelper.GetDpi(this).PixelsPerDip);
             return;
         }
 
