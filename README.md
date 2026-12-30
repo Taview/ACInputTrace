@@ -125,6 +125,8 @@ Open the Assetto Corsa `apps/lua/ACInputTrace/telemetry` directory in the viewer
 
 **Initial desktop milestone:** select a session/lap/section/ghost, fit/pan/zoom or follow the car, play/pause/step through recorded samples, synchronize the ghost by distance or time, inspect heading/velocity and signed sideslip, seek the peak slip event, view synchronized traces and compare section timing/input metrics. The AI spline is opt-in. Track drawings are frozen and retained independently of the dynamic vehicle/cursor visuals; expensive chart paths are rebuilt only when the selection or layout changes. Actual frame rate must be benchmarked on Windows.
 
+Use the mouse wheel over the track map to zoom around the pointer (or around the selected car when Follow is enabled). The zoom slider remains synchronized and Fit restores the section or full-circuit view. Dragging the map pans and disables Follow.
+
 The viewer still uses AI corridor offsets and ordinal curvature candidates, not verified legal track limits or official turn/apex definitions. Curvature candidates crossing the start/finish seam are not merged in this milestone. Missing vectors cannot yield measured sideslip. G is a smoothed kinematic estimate, not a simulator G sensor. Session names are derived from metadata; persistent custom renaming, more advanced diagnostic rules, and automatic live folder refresh are subsequent work.
 
 - **Core:** recorder CSV ingestion, immutable sample/geometry models, motion, timing, corner/section analysis, frame sampling.
