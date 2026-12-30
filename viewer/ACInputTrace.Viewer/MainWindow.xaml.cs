@@ -21,7 +21,7 @@ public partial class MainWindow : Window
     {
         base.OnPreviewKeyDown(e);
         if (DataContext is not ViewerViewModel { IsReplaySelected: true } viewModel ||
-            Keyboard.FocusedElement is Selector or RangeBase or ButtonBase or TextBox) return;
+            Keyboard.FocusedElement is Selector or RangeBase or ButtonBase or TextBox or Thumb) return;
         ICommand? command = e.Key switch
         {
             Key.Space => viewModel.Replay.TogglePlaybackCommand,

@@ -50,8 +50,8 @@
                               MinColumnWidth="64"/>
                 </DockPanel>
             </Border>
-            <GridSplitter Grid.Column="1" Background="Transparent" HorizontalAlignment="Stretch"
-                          VerticalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
+            <GridSplitter Grid.Column="1" Style="{StaticResource PaneSplitter}"
+                          ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
             <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="12">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,9">

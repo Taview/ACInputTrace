@@ -131,7 +131,7 @@ The Ghost selector defaults to **Personal best (auto)** and selects the fastest 
 
 The selector also lists valid, complete laps from other loaded sessions when car/track/layout identifiers match and track length and world-space spline probes align. External ghosts are labeled by recording timestamp. They use the selected session's section gates and never change its local fastest-section references or heatmap. Legacy recordings with unknown car or track identifiers are excluded from cross-session comparison.
 
-Use the mouse wheel over the track map to zoom around the pointer (or around the selected car when Follow is enabled). The zoom slider remains synchronized and Fit restores the section or full-circuit view. Dragging the map pans and disables Follow.
+Use the mouse wheel over the track map to zoom around the pointer (or around the selected car when Follow is enabled). The zoom slider remains synchronized and Fit restores the section or full-circuit view. Dragging the map pans and disables Follow. Drag the horizontal divider below the playback controls to resize the map and lower telemetry tabs, or the vertical divider beside the map to resize the live readout. A preview line keeps dragging responsive; the panes redraw at the new size on release.
 
 The viewer still uses AI corridor offsets and ordinal curvature candidates, not verified legal track limits or official turn/apex definitions. Curvature candidates crossing the start/finish seam are not merged in this milestone. Missing vectors cannot yield measured sideslip. G is a smoothed kinematic estimate, not a simulator G sensor. Session names are derived from metadata; persistent custom renaming, more advanced diagnostic rules, and automatic live folder refresh are subsequent work.
 
