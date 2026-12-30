@@ -15,14 +15,16 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
     private readonly MotionAnalyzer motion;
     private readonly SectionAnalyzer analyzer;
     private readonly SessionAnalyzer sessionAnalyzer;
-    private readonly GhostCompatibility ghostCompatibility;
+    private readonly GhostReferenceSelector ghostSelector;
+    private IReadOnlyList<GhostReference> ghostCandidates = [];
     private IReadOnlyDictionary<RecordingSession, SessionAnalysis> sessionAnalyses = new Dictionary<RecordingSession, SessionAnalysis>();
     private readonly Dictionary<(TelemetryLap Lap, TrackSection Section), SectionMetrics?> externalSectionCache = new();
     private SessionAnalysis? sessionAnalysis;
     private bool rankBySelectedLap;
     private RecordingSession? session;
     private LapChoice? selectedLap;
-    private LapChoice? selectedGhost;
+    private GhostChoice? selectedGhost;
+    private GhostReference? activeGhost;
     private TrackSection section = TrackSection.FullCircuit;
     private GhostSynchronization synchronization = GhostSynchronization.Distance;
     private bool changingSession;
@@ -40,13 +42,13 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
         motion = new(options);
         analyzer = new(options);
         sessionAnalyzer = new(analyzer);
-        ghostCompatibility = new(options);
+        ghostSelector = new(new(options));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public IReadOnlyList<RecordingSession> Sessions { get; private set; } = [];
     public IReadOnlyList<LapChoice> LapChoices { get; private set; } = [];
-    public IReadOnlyList<LapChoice> GhostChoices { get; private set; } = [];
+    public IReadOnlyList<GhostChoice> GhostChoices { get; private set; } = [];
     public IReadOnlyList<TrackSection> Sections { get; private set; } = [];
     public IReadOnlyList<SectionRow> CornerRows { get; private set; } = [];
     public IReadOnlyList<FindingDisplay> Findings { get; private set; } = [];
@@ -75,6 +77,7 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
     public FrameReadout Readout { get; private set; } = FrameReadout.Empty;
     public string ImportStatus { get; private set; } = "Open the recorder's telemetry folder to begin.";
     public string ImportDetails { get; private set; } = "";
+    public string GhostSummary { get; private set; } = "";
     public string SessionSummary => session is null ? "" :
         $"{session.Laps.Count} recorded · {session.Laps.Count(lap => lap.Result.IsReferenceEligible)} valid completed · " +
         $"{(session.BestLap is { } best ? $"Best L{best.Number}: {best.Result.Time:mm\\:ss\\.fff}" : "No verified best lap")} · {session.GeometryDescription}";
@@ -101,16 +104,18 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
             sessionAnalysis = sessionAnalyses.GetValueOrDefault(value);
             Overview = sessionAnalysis is { } report ? new(report) : null;
             LapChoices = value.Laps.Select(lap => new LapChoice(lap)).ToArray();
-            var externalGhosts = Sessions.Where(candidate => !ReferenceEquals(candidate, value) && ghostCompatibility.CanCompare(value, candidate))
-                .SelectMany(candidate => candidate.Laps.Where(lap => lap.Result.IsReferenceEligible)
-                    .OrderBy(lap => lap.Result.Time).Select(lap => new LapChoice(lap, candidate)));
-            GhostChoices = LapChoices.Concat(externalGhosts).Prepend(new LapChoice(null)).ToArray();
+            ghostCandidates = ghostSelector.FindCandidates(value, Sessions);
+            GhostChoices = ghostCandidates.Select(reference => GhostChoice.From(reference, value))
+                .Prepend(GhostChoice.Off).Prepend(GhostChoice.SessionBest).Prepend(GhostChoice.PersonalBest).ToArray();
             Sections = value.Sections;
             var initialLap = value.BestLap ?? value.Laps[0];
             selectedLap = LapChoices.First(choice => ReferenceEquals(choice.Lap, initialLap));
-            var reference = value.Laps.Where(lap => lap.Result.IsReferenceEligible && !ReferenceEquals(lap, selectedLap.Lap))
-                .MinBy(lap => lap.Result.Time);
-            selectedGhost = GhostChoices.First(choice => ReferenceEquals(choice.Lap, reference));
+            selectedGhost = selectedGhost?.Mode switch
+            {
+                GhostChoiceMode.AutomaticSessionBest => GhostChoice.SessionBest,
+                GhostChoiceMode.Off => GhostChoice.Off,
+                _ => GhostChoice.PersonalBest
+            };
             section = TrackSection.FullCircuit;
             Notify(nameof(SelectedSession), nameof(LapChoices), nameof(GhostChoices), nameof(Sections), nameof(SelectedLap),
                 nameof(SelectedGhost), nameof(SelectedSection), nameof(SessionSummary), nameof(Overview));
@@ -125,7 +130,7 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
         get => selectedLap;
         set
         {
-            if (changingSession || value?.Lap is null || value == selectedLap) return;
+            if (changingSession || value is null || value == selectedLap) return;
             var progress = Frame?.Selected.Progress;
             selectedLap = value;
             Notify();
@@ -134,7 +139,7 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
         }
     }
 
-    public LapChoice? SelectedGhost
+    public GhostChoice? SelectedGhost
     {
         get => selectedGhost;
         set
@@ -283,7 +288,7 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
     public void UseFastestSection()
     {
         var fastest = FastestSectionLap();
-        if (fastest is not null) SelectedGhost = GhostChoices.First(choice => ReferenceEquals(choice.Lap, fastest));
+        if (fastest is not null) SelectedGhost = FindManualGhost(fastest);
     }
 
     public void ReviewCorner(CornerReview review)
@@ -291,11 +296,42 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
         var lap = LapChoices.FirstOrDefault(choice => ReferenceEquals(choice.Lap, review.Lap));
         if (lap is null || !Sections.Contains(review.Section)) return;
         selectedLap = lap;
-        selectedGhost = GhostChoices.First(choice => ReferenceEquals(choice.Lap, review.Reference));
+        selectedGhost = FindManualGhost(review.Reference);
         section = review.Section;
         Notify(nameof(SelectedLap), nameof(SelectedGhost), nameof(SelectedSection));
         UpdateOverviewSelection();
         RebuildTimeline(section.EntryProgress);
+    }
+
+    private GhostChoice FindManualGhost(TelemetryLap? lap) => lap is null ? GhostChoice.Off :
+        GhostChoices.FirstOrDefault(choice => ReferenceEquals(choice.Reference?.Lap, lap)) ?? GhostChoice.Off;
+
+    private void ResolveGhost(RecordingSession current, TelemetryLap lap)
+    {
+        var mode = selectedGhost?.Mode;
+        if (mode is GhostChoiceMode.AutomaticPersonalBest or GhostChoiceMode.AutomaticSessionBest)
+        {
+            var sessionOnly = mode == GhostChoiceMode.AutomaticSessionBest;
+            var best = FindBest();
+            var reviewingBest = ReferenceEquals(best?.Lap, lap);
+            activeGhost = reviewingBest ? FindBest(lap) : best;
+            var source = sessionOnly ? "Session" : "PB";
+            var label = reviewingBest ? $"{source} next-fastest" : sessionOnly ? "Session best" : "Personal best";
+            GhostSummary = activeGhost is { } reference
+                ? $"{label}: {GhostChoice.Describe(reference, current)}"
+                : $"{source} ghost: no other verified valid lap";
+
+            GhostReference? FindBest(TelemetryLap? excluded = null) => sessionOnly
+                ? ghostSelector.SessionBest(ghostCandidates, current, excluded)
+                : ghostSelector.PersonalBest(ghostCandidates, excluded);
+        }
+        else
+        {
+            activeGhost = selectedGhost?.Reference;
+            GhostSummary = activeGhost is { } reference
+                ? $"Ghost: {GhostChoice.Describe(reference, current)}" : "Ghost off";
+        }
+        Notify(nameof(GhostSummary));
     }
 
     private void UpdateOverviewSelection()
@@ -316,7 +352,8 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
         updatingTimeline = true;
         try
         {
-            Timeline = new(session, lap, selectedGhost?.Lap, section, motion);
+            ResolveGhost(session, lap);
+            Timeline = new(session, lap, activeGhost?.Lap, section, motion);
             position = progress is { } distance ? Timeline.TimeAtProgress(distance) ?? Timeline.StartSeconds : Timeline.StartSeconds;
             Notify(nameof(Timeline), nameof(HasSession), nameof(CanPlay), nameof(CanSeekPeak), nameof(PeakText),
                 nameof(RangeStartSeconds), nameof(RangeEndSeconds), nameof(RangeEnd));
@@ -370,7 +407,7 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
             if (best is not null && bestMetrics is not null)
                 findings.Add(new("Fastest valid section", $"L{best.Number} · {bestMetrics.DurationSeconds:F3} s"));
             var selected = selectedLap?.Lap is { } lap ? Metrics(lap) : null;
-            var ghost = selectedGhost?.Lap is { } ghostLap ? Metrics(ghostLap) : null;
+            var ghost = activeGhost?.Lap is { } ghostLap ? Metrics(ghostLap) : null;
             if (selected is not null && bestMetrics is not null)
                 findings.Add(new("Selected vs best", $"{selected.DurationSeconds - bestMetrics.DurationSeconds:+0.000;-0.000;0.000} s"));
             if (selected is not null && ghost is not null)
