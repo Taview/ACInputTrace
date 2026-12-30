@@ -7,7 +7,7 @@ namespace ACInputTrace.Viewer.Rendering;
 /// <summary>Frozen world-space geometries, constructed once per selected recording session.</summary>
 internal sealed class TrackDrawingCache
 {
-    private readonly Dictionary<int, StreamGeometry> lapPaths = new();
+    private readonly Dictionary<TelemetryLap, StreamGeometry> lapPaths = new();
 
     public TrackDrawingCache(RecordingSession session)
     {
@@ -28,8 +28,8 @@ internal sealed class TrackDrawingCache
     public GeometryGroup Road { get; }
     public StreamGeometry PathFor(TelemetryLap lap)
     {
-        if (!lapPaths.TryGetValue(lap.Number, out var path))
-            lapPaths.Add(lap.Number, path = LapPath(lap));
+        if (!lapPaths.TryGetValue(lap, out var path))
+            lapPaths.Add(lap, path = LapPath(lap));
         return path;
     }
 

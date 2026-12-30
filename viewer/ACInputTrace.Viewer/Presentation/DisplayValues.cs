@@ -4,9 +4,11 @@ using ACInputTrace.Core.Playback;
 
 namespace ACInputTrace.Viewer.Presentation;
 
-public sealed record LapChoice(TelemetryLap? Lap)
+public sealed record LapChoice(TelemetryLap? Lap, RecordingSession? SourceSession = null)
 {
     public string Label => Lap is null ? "Off" : $"L{Lap.Number} · {Lap.Result.Time:mm\\:ss\\.fff}{(Lap.Result.IsReferenceEligible ? "" : " *")}";
+    public string GhostLabel => SourceSession is null ? Label :
+        $"{Label} · {SourceSession.Identity.RecordedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? SourceSession.Identity.Id}";
     public string ShortLabel => Lap is null ? "Off" : $"L{Lap.Number}{(Lap.Result.IsReferenceEligible ? "" : "*")}";
 }
 

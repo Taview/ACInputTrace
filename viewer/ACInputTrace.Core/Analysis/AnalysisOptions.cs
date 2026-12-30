@@ -25,5 +25,8 @@ public sealed record AnalysisOptions
     public double MinimumExitSpeedDifferenceKph { get; init; } = 2;
     public double MinimumBrakeDifferencePercent { get; init; } = 5;
 
+    public double MaximumGhostTrackLengthDifferenceMeters { get; init; } = 5;
+    public double MaximumGhostGeometryDeviationMeters { get; init; } = 5;
+
     public static AnalysisOptions Default { get; } = new();
 }

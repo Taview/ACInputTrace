@@ -14,7 +14,12 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
     private readonly SessionImporter importer;
     private readonly MotionAnalyzer motion;
     private readonly SectionAnalyzer analyzer;
-    private readonly Dictionary<(int Lap, int Section), SectionMetrics?> sectionCache = new();
+    private readonly SessionAnalyzer sessionAnalyzer;
+    private readonly GhostCompatibility ghostCompatibility;
+    private IReadOnlyDictionary<RecordingSession, SessionAnalysis> sessionAnalyses = new Dictionary<RecordingSession, SessionAnalysis>();
+    private readonly Dictionary<(TelemetryLap Lap, TrackSection Section), SectionMetrics?> externalSectionCache = new();
+    private SessionAnalysis? sessionAnalysis;
+    private bool rankBySelectedLap;
     private RecordingSession? session;
     private LapChoice? selectedLap;
     private LapChoice? selectedGhost;
@@ -34,6 +39,8 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
         importer = new(options);
         motion = new(options);
         analyzer = new(options);
+        sessionAnalyzer = new(analyzer);
+        ghostCompatibility = new(options);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -43,6 +50,23 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
     public IReadOnlyList<TrackSection> Sections { get; private set; } = [];
     public IReadOnlyList<SectionRow> CornerRows { get; private set; } = [];
     public IReadOnlyList<FindingDisplay> Findings { get; private set; } = [];
+    public SessionOverviewDisplay? Overview { get; private set; }
+    public IReadOnlyList<CornerPriority> CornerPriorities { get; private set; } = [];
+    public string HeatmapLegend => CornerHeatmapPalette.Legend;
+    public string OverviewSelection => Overview?.DescribeSelection(selectedLap?.Lap) ?? "Open a telemetry folder to review a session.";
+    public string PriorityStatus => CornerPriorities.Count == 0 ? "At least two valid, continuous measurements are needed to compare a corner." : "";
+    public bool CanRankSelectedLap => selectedLap?.Lap?.Result.IsReferenceEligible == true;
+    public bool RankBySelectedLap
+    {
+        get => rankBySelectedLap;
+        set
+        {
+            if (rankBySelectedLap == value) return;
+            rankBySelectedLap = value;
+            Notify();
+            UpdateOverviewSelection();
+        }
+    }
     public GhostSynchronization[] SynchronizationModes { get; } = Enum.GetValues<GhostSynchronization>();
     public double[] Rates { get; } = [0.25, 0.5, 1, 2, 4];
 
@@ -73,9 +97,14 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
             if (value is null || ReferenceEquals(session, value)) return;
             changingSession = true;
             session = value;
-            sectionCache.Clear();
+            externalSectionCache.Clear();
+            sessionAnalysis = sessionAnalyses.GetValueOrDefault(value);
+            Overview = sessionAnalysis is { } report ? new(report) : null;
             LapChoices = value.Laps.Select(lap => new LapChoice(lap)).ToArray();
-            GhostChoices = LapChoices.Prepend(new LapChoice(null)).ToArray();
+            var externalGhosts = Sessions.Where(candidate => !ReferenceEquals(candidate, value) && ghostCompatibility.CanCompare(value, candidate))
+                .SelectMany(candidate => candidate.Laps.Where(lap => lap.Result.IsReferenceEligible)
+                    .OrderBy(lap => lap.Result.Time).Select(lap => new LapChoice(lap, candidate)));
+            GhostChoices = LapChoices.Concat(externalGhosts).Prepend(new LapChoice(null)).ToArray();
             Sections = value.Sections;
             var initialLap = value.BestLap ?? value.Laps[0];
             selectedLap = LapChoices.First(choice => ReferenceEquals(choice.Lap, initialLap));
@@ -84,8 +113,9 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
             selectedGhost = GhostChoices.First(choice => ReferenceEquals(choice.Lap, reference));
             section = TrackSection.FullCircuit;
             Notify(nameof(SelectedSession), nameof(LapChoices), nameof(GhostChoices), nameof(Sections), nameof(SelectedLap),
-                nameof(SelectedGhost), nameof(SelectedSection), nameof(SessionSummary));
+                nameof(SelectedGhost), nameof(SelectedSection), nameof(SessionSummary), nameof(Overview));
             changingSession = false;
+            UpdateOverviewSelection();
             RebuildTimeline(null);
         }
     }
@@ -99,6 +129,7 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
             var progress = Frame?.Selected.Progress;
             selectedLap = value;
             Notify();
+            UpdateOverviewSelection();
             RebuildTimeline(progress);
         }
     }
@@ -164,9 +195,16 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
         Notify(nameof(CanLoad), nameof(ImportStatus));
         try
         {
-            var result = await Task.Run(() => importer.LoadFolder(folder, cancellationToken), cancellationToken);
+            var (result, analyses) = await Task.Run(() =>
+            {
+                var imported = importer.LoadFolder(folder, cancellationToken);
+                var reports = imported.Sessions.ToDictionary(recording => recording,
+                    recording => sessionAnalyzer.Analyze(recording, cancellationToken));
+                return (imported, reports);
+            }, cancellationToken);
             if (result.Sessions.Count > 0)
             {
+                sessionAnalyses = analyses;
                 Sessions = result.Sessions;
                 Notify(nameof(Sessions));
                 SelectedSession = Sessions[0];
@@ -248,6 +286,29 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
         if (fastest is not null) SelectedGhost = GhostChoices.First(choice => ReferenceEquals(choice.Lap, fastest));
     }
 
+    public void ReviewCorner(CornerReview review)
+    {
+        var lap = LapChoices.FirstOrDefault(choice => ReferenceEquals(choice.Lap, review.Lap));
+        if (lap is null || !Sections.Contains(review.Section)) return;
+        selectedLap = lap;
+        selectedGhost = GhostChoices.First(choice => ReferenceEquals(choice.Lap, review.Reference));
+        section = review.Section;
+        Notify(nameof(SelectedLap), nameof(SelectedGhost), nameof(SelectedSection));
+        UpdateOverviewSelection();
+        RebuildTimeline(section.EntryProgress);
+    }
+
+    private void UpdateOverviewSelection()
+    {
+        if (!CanRankSelectedLap && rankBySelectedLap)
+        {
+            rankBySelectedLap = false;
+            Notify(nameof(RankBySelectedLap));
+        }
+        CornerPriorities = Overview?.Priorities(selectedLap?.Lap, RankBySelectedLap) ?? [];
+        Notify(nameof(OverviewSelection), nameof(CornerPriorities), nameof(PriorityStatus), nameof(CanRankSelectedLap));
+    }
+
     private void RebuildTimeline(double? progress)
     {
         if (session is null || selectedLap?.Lap is not { } lap) return;
@@ -279,15 +340,16 @@ public sealed class ViewerViewModel : INotifyPropertyChanged
 
     private SectionMetrics? Metrics(TelemetryLap lap)
     {
-        var key = (lap.Number, section.Number);
-        if (!sectionCache.TryGetValue(key, out var metrics))
-            sectionCache[key] = metrics = analyzer.Measure(lap, section);
+        if (session?.Laps.Contains(lap) == true)
+            return sessionAnalysis?.MeasurementFor(lap, section);
+        var key = (lap, section);
+        if (!externalSectionCache.TryGetValue(key, out var metrics))
+            externalSectionCache[key] = metrics = analyzer.Measure(lap, section);
         return metrics;
     }
 
-    private TelemetryLap? FastestSectionLap() => section.Number == 0 ? null :
-        session?.Laps.Where(lap => lap.Result.IsReferenceEligible && Metrics(lap) is not null)
-            .MinBy(lap => Metrics(lap)!.DurationSeconds);
+    private TelemetryLap? FastestSectionLap() =>
+        sessionAnalysis?.Corners.FirstOrDefault(corner => corner.Section == section)?.FastestLap;
 
     private void UpdateSectionAnalysis()
     {

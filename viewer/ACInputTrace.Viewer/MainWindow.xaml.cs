@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
+        OverviewView.ReviewRequested += ReviewCorner;
         Map.ProgressRequested += viewModel.SeekProgress;
         Chart.ProgressRequested += viewModel.SeekProgress;
         CompositionTarget.Rendering += OnRendering;
@@ -27,12 +28,28 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFolderDialog { Title = "Select the ACInputTrace telemetry folder" };
         if (dialog.ShowDialog(this) == true)
+        {
             await viewModel.LoadAsync(dialog.FolderName, lifetime.Token);
+            if (viewModel.HasSession) WorkspaceTabs.SelectedIndex = 0;
+        }
     }
 
     private void ImportDetails_Click(object sender, RoutedEventArgs e) =>
         MessageBox.Show(this, string.IsNullOrEmpty(viewModel.ImportDetails) ? viewModel.ImportStatus : viewModel.ImportDetails,
             "Telemetry import", MessageBoxButton.OK, MessageBoxImage.Information);
+
+    private void ReviewCorner(CornerReview review)
+    {
+        viewModel.ReviewCorner(review);
+        WorkspaceTabs.SelectedIndex = 1;
+        ReplayTabs.SelectedIndex = 0;
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        NativeWindowTheme.ApplyDarkCaption(this);
+    }
 
     private void Play_Click(object sender, RoutedEventArgs e) => viewModel.TogglePlayback();
     private void Restart_Click(object sender, RoutedEventArgs e) => viewModel.Seek(viewModel.RangeStartSeconds);
@@ -58,8 +75,15 @@ public partial class MainWindow : Window
         previousFrameTime = now;
     }
 
+    private void WorkspaceTabs_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, WorkspaceTabs) && WorkspaceTabs.SelectedIndex == 0)
+            viewModel.Pause();
+    }
+
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (WorkspaceTabs.SelectedIndex != 1) return;
         if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.Selector or System.Windows.Controls.Primitives.RangeBase
             or System.Windows.Controls.Primitives.ButtonBase or System.Windows.Controls.TextBox) return;
         switch (e.Key)
@@ -75,6 +99,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         CompositionTarget.Rendering -= OnRendering;
+        OverviewView.ReviewRequested -= ReviewCorner;
         Map.ProgressRequested -= viewModel.SeekProgress;
         Chart.ProgressRequested -= viewModel.SeekProgress;
         lifetime.Cancel();
