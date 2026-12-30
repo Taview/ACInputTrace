@@ -73,7 +73,8 @@
                     <WrapPanel DockPanel.Dock="Top" Margin="10,8">
                         <TextBlock Text="{Binding SelectedSection.Name}" FontWeight="SemiBold" MinWidth="90" VerticalAlignment="Center"/>
                         <TextBlock Text="Zoom" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
-                        <Slider x:Name="ZoomSlider" Minimum="1" Maximum="20" Value="1" Width="105" Margin="6,0" VerticalAlignment="Center"/>
+                        <Slider x:Name="ZoomSlider" Minimum="{x:Static render:TrackMap.MinimumZoom}" Maximum="{x:Static render:TrackMap.MaximumZoom}"
+                                Value="{x:Static render:TrackMap.MinimumZoom}" Width="105" Margin="6,0" VerticalAlignment="Center"/>
                         <CheckBox x:Name="FollowCheck" Content="Follow"/>
                         <CheckBox x:Name="AllLinesCheck" Content="All lines"/>
                         <CheckBox x:Name="SplineCheck" Content="AI spline"/>
@@ -90,7 +91,7 @@
                     </WrapPanel>
                     <Grid>
                         <render:TrackMap x:Name="Map" Timeline="{Binding Timeline}" Frame="{Binding Frame}"
-                                         Zoom="{Binding Value, ElementName=ZoomSlider, Mode=TwoWay}"
+                                         Zoom="{Binding Value, ElementName=ZoomSlider, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                          Follow="{Binding IsChecked, ElementName=FollowCheck, Mode=TwoWay}"
                                          ShowAllLines="{Binding IsChecked, ElementName=AllLinesCheck}"
                                          ShowSpline="{Binding IsChecked, ElementName=SplineCheck}"
@@ -118,7 +119,7 @@
                         <TextBlock Grid.Column="2" Text="{Binding RangeEnd}" HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="Consolas"/>
                     </Grid>
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="Click track or chart to seek · drag track to pan"
+                        <TextBlock DockPanel.Dock="Right" Text="Wheel: zoom · drag track: pan · click track or chart: seek"
                                    Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
                         <StackPanel Orientation="Horizontal">
                             <Button Content="|◀" Click="Restart_Click" ToolTip="Start of section"/>
