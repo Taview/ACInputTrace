@@ -8,6 +8,10 @@ namespace ACInputTrace.Viewer.Rendering;
 
 public sealed class TrackMap : LayeredDrawingSurface
 {
+    public const double MinimumZoom = 1.0;
+    public const double MaximumZoom = 20.0;
+    private const double WheelZoomFactor = 1.2;
+    private const double WheelDeltaPerNotch = 120.0;
     private const double HeadingArrowPixels = 78;
     private const double VelocityArrowPixels = 112;
     private const double PanThresholdPixels = 3;
@@ -15,6 +19,7 @@ public sealed class TrackMap : LayeredDrawingSurface
     private readonly MatrixTransform worldTransform = new();
     private TrackDrawingCache? cache;
     private Point? dragOrigin;
+    private Point? wheelZoomAnchor;
     private Point lastPointer;
     private bool dragged;
     private readonly List<(PlanarVector Position, FormattedText Text)> mapLabels = new();
@@ -27,7 +32,8 @@ public sealed class TrackMap : LayeredDrawingSurface
     public static readonly DependencyProperty FrameProperty = DependencyProperty.Register(nameof(Frame), typeof(ReplayFrame?),
         typeof(TrackMap), new PropertyMetadata(null, (owner, _) => ((TrackMap)owner).RenderFrame()));
     public static readonly DependencyProperty ZoomProperty = DependencyProperty.Register(nameof(Zoom), typeof(double),
-        typeof(TrackMap), new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (owner, _) => ((TrackMap)owner).ResizeScene()));
+        typeof(TrackMap), new FrameworkPropertyMetadata(MinimumZoom, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
+            (owner, _) => ((TrackMap)owner).ResizeScene(), (_, value) => ClampZoom((double)value)));
     public static readonly DependencyProperty FollowProperty = DependencyProperty.Register(nameof(Follow), typeof(bool),
         typeof(TrackMap), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (owner, _) => ((TrackMap)owner).RenderFrame()));
     public static readonly DependencyProperty ShowVectorsProperty = DependencyProperty.Register(nameof(ShowVectors), typeof(bool),
@@ -58,7 +64,7 @@ public sealed class TrackMap : LayeredDrawingSurface
         if (Timeline is not { } timeline) return;
         camera.Fit(timeline.Session.Track, timeline.Section);
         SetCurrentValue(FollowProperty, false);
-        SetCurrentValue(ZoomProperty, 1.0);
+        SetCurrentValue(ZoomProperty, MinimumZoom);
         ResizeScene();
     }
 
@@ -82,7 +88,7 @@ public sealed class TrackMap : LayeredDrawingSurface
 
     private void ResizeScene()
     {
-        camera.Resize(RenderSize, Zoom);
+        camera.Resize(RenderSize, Zoom, wheelZoomAnchor);
         DrawScene();
         RenderFrame();
     }
@@ -188,6 +194,31 @@ public sealed class TrackMap : LayeredDrawingSurface
         if (!vectors) return;
         if (travel is { } velocity) VehicleGlyph.DrawArrow(context, center, velocity, VelocityArrowPixels, RenderPalette.VelocityPen);
         if (heading is { } forward) VehicleGlyph.DrawArrow(context, center, forward, HeadingArrowPixels, RenderPalette.HeadingPen);
+    }
+
+    private static double ClampZoom(double zoom) => double.IsNaN(zoom)
+        ? MinimumZoom
+        : Math.Clamp(zoom, MinimumZoom, MaximumZoom);
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        if (Timeline is null || ActualWidth <= 0 || ActualHeight <= 0) return;
+
+        var zoom = ClampZoom(Zoom * Math.Pow(WheelZoomFactor, e.Delta / WheelDeltaPerNotch));
+        if (zoom != Zoom)
+        {
+            wheelZoomAnchor = Follow ? null : e.GetPosition(this);
+            try
+            {
+                SetCurrentValue(ZoomProperty, zoom);
+            }
+            finally
+            {
+                wheelZoomAnchor = null;
+            }
+        }
+        e.Handled = true;
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
