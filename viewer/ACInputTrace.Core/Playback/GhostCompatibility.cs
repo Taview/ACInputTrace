@@ -26,6 +26,25 @@ public sealed class GhostCompatibility(AnalysisOptions options)
                 options.MaximumGhostGeometryDeviationMeters)
                 return false;
         }
+        return HasMatchingRecordedLayout(selected) && HasMatchingRecordedLayout(reference);
+    }
+
+    private bool HasMatchingRecordedLayout(RecordingSession session)
+    {
+        if (session.GeometrySource != TrackGeometrySource.LegacyManual) return true;
+        if (session.BestLap is not { } lap) return false;
+
+        // Older filenames do not contain a layout identifier. Confirm the
+        // inferred manual layout against a valid completed recorded traversal.
+        for (var index = 0; index < GeometryProbeCount; index++)
+        {
+            var progress = (index + 0.5) / GeometryProbeCount;
+            if (!lap.TryAtProgress(progress, out var sample)) return false;
+            var corridor = session.Track.AtProgress(progress);
+            var maximumOffset = Math.Max(corridor.LeftOffsetMeters, corridor.RightOffsetMeters) +
+                options.MaximumGhostGeometryDeviationMeters;
+            if ((sample.Position.Planar - corridor.Center).Length > maximumOffset) return false;
+        }
         return true;
     }
 

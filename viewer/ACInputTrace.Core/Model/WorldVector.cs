@@ -5,6 +5,14 @@ public readonly record struct WorldVector(double X, double Y, double Z)
 {
     public PlanarVector Planar => new(X, Z);
 
+    public double DistanceTo(WorldVector other)
+    {
+        var dx = X - other.X;
+        var dy = Y - other.Y;
+        var dz = Z - other.Z;
+        return Math.Sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
     public static WorldVector Lerp(WorldVector start, WorldVector end, double fraction) =>
         new(start.X + (end.X - start.X) * fraction,
             start.Y + (end.Y - start.Y) * fraction,

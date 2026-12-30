@@ -60,6 +60,19 @@ public sealed class GhostReferenceSelectorTests
     }
 
     [Fact]
+    public void InferredLegacyLayoutMustMatchRecordedPositions()
+    {
+        var current = Session("current", [Lap(1, 10)]);
+        var incompatibleLegacy = Session("legacy", [Lap(1, 8)]) with
+        {
+            GeometrySource = TrackGeometrySource.LegacyManual
+        };
+        var candidates = Selector.FindCandidates(current, [current, incompatibleLegacy]);
+        Assert.Same(current, Selector.PersonalBest(candidates)!.Session);
+        Assert.DoesNotContain(candidates, reference => ReferenceEquals(reference.Session, incompatibleLegacy));
+    }
+
+    [Fact]
     public void SingleValidLapHasNoAutomaticAlternative()
     {
         var local = Session("local", [Lap(1, 8), Lap(2, 5, valid: false)]);

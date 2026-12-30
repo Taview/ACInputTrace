@@ -38,7 +38,8 @@ public sealed class TrackGeometry
             var tangent = next.Position.Planar - previous.Position.Planar;
             if (!double.IsFinite(tangent.Length) || tangent.Length <= 0)
                 throw new ArgumentException("Degenerate spline tangent.", nameof(spline));
-            chordLength += (next.Position.Planar - point.Position.Planar).Length;
+            // Nominal simulator length is a spatial distance, not a map-plane distance.
+            chordLength += point.Position.DistanceTo(next.Position);
             corridor[index] = new(point.Progress, point.Position.Planar, tangent.Normalized.LeftNormal,
                 point.LeftOffsetMeters, point.RightOffsetMeters);
         }

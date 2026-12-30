@@ -37,7 +37,6 @@ public sealed partial class SessionImporter(AnalysisOptions options)
                 var sessionNumber = int.Parse(match.Groups["session"].Value, CultureInfo.InvariantCulture);
                 var descriptorPath = byName.GetValueOrDefault(group.Key + "_session.csv");
                 var descriptor = descriptorPath is null ? null : RecordingReader.ReadDescriptor(descriptorPath, group.Key);
-                var identity = descriptor?.Identity ?? LegacyIdentity(group.Key, prefix);
                 var geometryPath = byName.GetValueOrDefault(group.Key + "_track_geometry.csv");
                 var geometrySource = TrackGeometrySource.SessionMatched;
                 if (geometryPath is null)
@@ -51,6 +50,7 @@ public sealed partial class SessionImporter(AnalysisOptions options)
                     continue;
                 }
 
+                var identity = descriptor?.Identity ?? LegacyIdentity(group.Key, prefix, geometryPath);
                 var track = new TrackGeometry(RecordingReader.ReadTrack(geometryPath, cancellationToken), descriptor?.LengthMeters);
                 var resultsPath = byName.GetValueOrDefault(prefix + "_results.csv");
                 var results = new Dictionary<int, ResultEntry>();
@@ -107,13 +107,30 @@ public sealed partial class SessionImporter(AnalysisOptions options)
     private static bool IsInputError(Exception exception) =>
         exception is IOException or UnauthorizedAccessException or FormatException or ArgumentException or OverflowException;
 
-    private static SessionIdentity LegacyIdentity(string id, string prefix)
+    private static SessionIdentity LegacyIdentity(string id, string prefix, string geometryPath)
     {
         const int timestampLength = 15;
         DateTime? timestamp = prefix.Length >= timestampLength &&
             DateTime.TryParseExact(prefix[..timestampLength], "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var date) ? date : null;
-        return new(id, timestamp, "", "", "");
+        var unknown = new SessionIdentity(id, timestamp, "", "", "");
+        var match = LegacyTrackPattern().Match(Path.GetFileName(geometryPath));
+        if (timestamp is null || !match.Success || prefix.Length <= timestampLength ||
+            prefix[timestampLength] != '_')
+            return unknown;
+
+        // The unambiguous manual geometry match identifies the track suffix.
+        // Keep underscores in the car identifier rather than splitting on them.
+        var trackId = match.Groups["track"].Value;
+        var suffix = "_" + trackId;
+        if (!prefix.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ||
+            prefix.Length <= timestampLength + 1 + suffix.Length)
+            return unknown;
+
+        var carId = prefix[(timestampLength + 1)..^suffix.Length];
+        var layout = match.Groups["layout"].Value;
+        return new(id, timestamp, carId, trackId,
+            string.Equals(layout, "default", StringComparison.OrdinalIgnoreCase) ? "" : layout);
     }
 
     private static string? FindLegacyGeometry(IEnumerable<string> files, string prefix, SessionIdentity? identity)
@@ -126,7 +143,8 @@ public sealed partial class SessionImporter(AnalysisOptions options)
             return identity is null
                 ? prefix.EndsWith("_" + track, StringComparison.OrdinalIgnoreCase)
                 : string.Equals(track, identity.TrackId, StringComparison.OrdinalIgnoreCase) &&
-                  string.Equals(match.Groups["layout"].Value, identity.Layout, StringComparison.OrdinalIgnoreCase);
+                  string.Equals(match.Groups["layout"].Value, string.IsNullOrEmpty(identity.Layout) ? "default" : identity.Layout,
+                      StringComparison.OrdinalIgnoreCase);
         }).Take(2).ToArray();
         return candidates.Length == 1 ? candidates[0] : null;
     }

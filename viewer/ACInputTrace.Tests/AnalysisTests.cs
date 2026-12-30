@@ -50,6 +50,20 @@ public sealed class AnalysisTests
     }
 
     [Fact]
+    public void EstimatedTrackLengthIncludesElevationWhenNominalLengthIsMissing()
+    {
+        SplinePoint[] points =
+        [
+            new(0, new(0, 0, 0), 5, 5),
+            new(0.3, new(30, 40, 0), 5, 5),
+            new(0.6, new(0, 0, 40), 5, 5)
+        ];
+        var estimated = new TrackGeometry(points, null);
+        Assert.Equal(50 + Math.Sqrt(4100) + 40, estimated.LengthMeters, 8);
+        Assert.Equal(150, new TrackGeometry(points, 150).LengthMeters, 8);
+    }
+
+    [Fact]
     public void DetectsOrderedCurvatureCandidatesWithoutTrackSpecificNumbering()
     {
         var sections = new CornerDetector(Options).Detect(Circle());
