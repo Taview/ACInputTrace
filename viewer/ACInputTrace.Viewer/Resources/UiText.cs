@@ -26,6 +26,8 @@ public static class UiText
     public static string BrakeAtPeakPercent => Get(nameof(BrakeAtPeakPercent));
     public static string BrakeOnsetDifference => Get(nameof(BrakeOnsetDifference));
     public static string BrakeOnsetMeters => Get(nameof(BrakeOnsetMeters));
+    public static string BuildVersionFormat => Get(nameof(BuildVersionFormat));
+    public static string BuildVersionWithoutRevisionFormat => Get(nameof(BuildVersionWithoutRevisionFormat));
     public static string CornerAnalysis => Get(nameof(CornerAnalysis));
     public static string CornerHeatmap => Get(nameof(CornerHeatmap));
     public static string CornerNumberFormat => Get(nameof(CornerNumberFormat));
@@ -127,6 +129,7 @@ public static class UiText
     public static string SessionMatchedGeometry => Get(nameof(SessionMatchedGeometry));
     public static string SessionOverview => Get(nameof(SessionOverview));
     public static string SessionSummaryFormat => Get(nameof(SessionSummaryFormat));
+    public static string SectionPeakSummaryFormat => Get(nameof(SectionPeakSummaryFormat));
     public static string SettingsReadFailed => Get(nameof(SettingsReadFailed));
     public static string SettingsWriteFailed => Get(nameof(SettingsWriteFailed));
     public static string Sideslip => Get(nameof(Sideslip));

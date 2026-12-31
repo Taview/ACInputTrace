@@ -92,6 +92,25 @@ public sealed class SessionAnalysisTests
         Assert.False(compatibility.CanCompare(selected, other with { Track = Circle(radius: 120) }));
     }
 
+    [Fact]
+    public void SimulatorSectionGroupingIsOptionalAndDoesNotChangeCornerMetrics()
+    {
+        var lap = Lap();
+        var legacy = Session([lap]);
+        var without = Analyze(legacy);
+        Assert.Null(without.SectionPeakGroups);
+
+        var withMetadata = Analyze(legacy with
+        {
+            SimulatorSections = new TrackSectionMap([new(0, "Complex", .4, .6)])
+        });
+
+        var groups = Assert.IsAssignableFrom<IReadOnlyList<SectionPeakGroup>>(withMetadata.SectionPeakGroups);
+        Assert.Same(Corner, Assert.Single(Assert.Single(groups.Where(group => group.Region.Name == "Complex")).Candidates));
+        Assert.Equal(without.Corners.ToArray(), withMetadata.Corners.ToArray());
+        Assert.Equal(without.MeasurementFor(lap, Corner), withMetadata.MeasurementFor(lap, Corner));
+    }
+
     private static SessionAnalysis Analyze(RecordingSession session) => new SessionAnalyzer(new(Options)).Analyze(session);
 
     private static RecordingSession Session(IReadOnlyList<TelemetryLap> laps) =>

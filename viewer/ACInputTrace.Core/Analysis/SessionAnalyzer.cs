@@ -24,7 +24,8 @@ public sealed class SessionAnalysis
 
     internal SessionAnalysis(RecordingSession session, IReadOnlyList<CornerSummary> corners,
         IReadOnlyDictionary<(TelemetryLap, TrackSection), SectionMetrics?> measurements,
-        int validLapCount, double? medianLapSeconds, double? lapSpreadSeconds)
+        int validLapCount, double? medianLapSeconds, double? lapSpreadSeconds,
+        IReadOnlyList<SectionPeakGroup>? sectionPeakGroups)
     {
         Session = session;
         Corners = corners;
@@ -32,10 +33,13 @@ public sealed class SessionAnalysis
         ValidLapCount = validLapCount;
         MedianLapSeconds = medianLapSeconds;
         LapSpreadSeconds = lapSpreadSeconds;
+        SectionPeakGroups = sectionPeakGroups;
     }
 
     public RecordingSession Session { get; }
     public IReadOnlyList<CornerSummary> Corners { get; }
+    /// <summary>Null when simulator section metadata is unavailable; otherwise includes every region.</summary>
+    public IReadOnlyList<SectionPeakGroup>? SectionPeakGroups { get; }
     public int ValidLapCount { get; }
     public double? MedianLapSeconds { get; }
     public double? LapSpreadSeconds { get; }
@@ -95,9 +99,11 @@ public sealed class SessionAnalyzer(SectionAnalyzer sectionAnalyzer)
 
         var validTimes = session.Laps.Where(lap => lap.Result.IsReferenceEligible)
             .Select(lap => lap.Result.Time.TotalSeconds).Order().ToArray();
+        var sectionPeakGroups = session.SimulatorSections is { } map
+            ? SectionPeakGrouping.Group(map, session.Sections) : null;
         return new(session, corners.AsReadOnly(), measurements, validTimes.Length,
             validTimes.Length == 0 ? null : Median(validTimes),
-            validTimes.Length < 2 ? null : validTimes[^1] - validTimes[0]);
+            validTimes.Length < 2 ? null : validTimes[^1] - validTimes[0], sectionPeakGroups);
     }
 
     private static double Median(double[] sortedValues)

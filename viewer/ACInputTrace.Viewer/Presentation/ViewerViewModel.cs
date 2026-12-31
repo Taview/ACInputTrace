@@ -86,7 +86,11 @@ public sealed class ViewerViewModel : ObservableObject
     public string SessionSummary => session is null ? "" : string.Format(UiText.SessionSummaryFormat,
         session.Laps.Count, session.Laps.Count(lap => lap.Result.IsReferenceEligible),
         session.BestLap is { } best ? string.Format(UiText.BestLapFormat, best.Number, best.Result.Time.ToString(@"mm\:ss\.fff")) : UiText.NoVerifiedBestLap,
-        session.GeometrySource == TrackGeometrySource.SessionMatched ? UiText.SessionMatchedGeometry : UiText.LegacyManualGeometry);
+        session.GeometrySource == TrackGeometrySource.SessionMatched ? UiText.SessionMatchedGeometry : UiText.LegacyManualGeometry)
+        + (sessionAnalysis?.SectionPeakGroups is { } groups
+            ? string.Format(UiText.SectionPeakSummaryFormat, groups.Count(group => group.Region.IsNamed),
+                groups.Count(group => !group.Region.IsNamed), groups.Sum(group => group.Candidates.Count))
+            : "");
     public RecordingSession? SelectedSession
     {
         get => session;

@@ -60,6 +60,12 @@
   <data name="BrakeOnsetMeters" xml:space="preserve">
     <value>Brake onset (m)</value>
   </data>
+  <data name="BuildVersionFormat" xml:space="preserve">
+    <value>v{0} · {1}</value>
+  </data>
+  <data name="BuildVersionWithoutRevisionFormat" xml:space="preserve">
+    <value>v{0} · revision unavailable</value>
+  </data>
   <data name="CornerAnalysis" xml:space="preserve">
     <value>Corner analysis</value>
   </data>
@@ -364,6 +370,9 @@
   </data>
   <data name="SessionSummaryFormat" xml:space="preserve">
     <value>{0} recorded · {1} valid completed · {2} · {3}</value>
+  </data>
+  <data name="SectionPeakSummaryFormat" xml:space="preserve">
+    <value> · {0} named sections · {1} unnamed intervals · {2} assigned peaks</value>
   </data>
   <data name="SettingsReadFailed" xml:space="preserve">
     <value>Could not read saved viewer settings. Select a telemetry folder.</value>

@@ -83,7 +83,7 @@ On the first active recording update of each session, the recorder copies the si
 
 The file is copied byte for byte, including section names, normalized IN/OUT values, ordering and any gaps or overlaps. A named layout never falls back to the default layout's file. Missing metadata, unavailable layout information and I/O errors are logged without interrupting recording; the recorder attempts the export once per session and does not publish an incomplete copy. Existing sidecars are preserved. No additional per-frame values are recorded, and retention does not remove these files.
 
-This captures simulator-supplied metadata only. Names and boundaries are not verified against official turn numbering. The native viewer's Core imports the exact session-matched sidecar (optional for legacy recordings) separately from the computed curvature candidates. It preserves original section definitions and builds a complete partition of normalized spline progress: unnamed gaps, explicitly wrapping ranges, and matching adjacent fragments across start/finish. Overlapping ranges or malformed section files produce an import issue and do not discard otherwise valid recordings. The existing heatmap, replay, curvature detection and comparison logic are unchanged; the HTML viewer does not import the INI.
+This captures simulator-supplied metadata only. Names and boundaries are not verified against official turn numbering. The native viewer's Core imports the exact session-matched sidecar (optional for legacy recordings) separately from the computed curvature candidates. It preserves original section definitions and builds a complete partition of normalized spline progress: unnamed gaps, explicitly wrapping ranges, and matching adjacent fragments across start/finish. Overlapping ranges or malformed section files produce an import issue and do not discard otherwise valid recordings. Each detected curvature peak is assigned to exactly one named or unnamed region based on normalized progress, including wrapping regions. Empty regions are retained and candidate timing gates remain unchanged. The native viewer reports the number of named sections, unnamed intervals and assigned peaks in the selected session summary. The heatmap, replay, curvature detection and comparisons still use the existing ordinal candidates; the HTML viewer does not import the INI.
 
 ## CSV format
 
@@ -119,6 +119,8 @@ Only the nine known application files are removed. The telemetry directory, CSV 
 ## Native WPF telemetry viewer (development)
 
 The Lua recorder and HTML viewer remain separate from the desktop viewer. The Windows desktop viewer uses .NET 10, requires the .NET 10 Windows Desktop Runtime and has a separate solution at `viewer/ACInputTrace.slnx`.
+
+The viewer header displays its assembly version and abbreviated source commit, with the full informational version available on hover. Builds from source archives without Git revision metadata explicitly indicate that the revision is unavailable. CI verifies the embedded revision against the checked-out commit. The revision identifies the committed source baseline; uncommitted local edits are not represented.
 
 Open the **repository root** in VS Code (not only the `viewer` directory). Install the recommended Microsoft C# extension if prompted.
 
