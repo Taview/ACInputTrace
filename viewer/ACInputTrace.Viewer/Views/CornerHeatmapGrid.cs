@@ -9,7 +9,7 @@ namespace ACInputTrace.Viewer.Views;
 
 public sealed class CornerHeatmapGrid : DataGrid
 {
-    private bool rebuilding;
+    private bool suppressReview;
 
     public static readonly DependencyProperty HeatmapProperty = DependencyProperty.Register(nameof(Heatmap),
         typeof(CornerHeatmap), typeof(CornerHeatmapGrid),
@@ -27,15 +27,21 @@ public sealed class CornerHeatmapGrid : DataGrid
 
     private void BuildHeatmap()
     {
-        rebuilding = true;
+        suppressReview = true;
         try
         {
             ItemsSource = null;
             FrozenColumnCount = 0;
             Columns.Clear();
             if (Heatmap is not { } heatmap) return;
-            Columns.Add(new DataGridTextColumn { Header = UiText.Lap, Binding = new Binding(nameof(HeatmapRow.Lap)) });
-            Columns.Add(new DataGridTextColumn { Header = UiText.LapTime, Binding = new Binding(nameof(HeatmapRow.LapTime)) });
+            Columns.Add(new DataGridTextColumn
+            {
+                Header = UiText.Lap, Binding = new Binding(nameof(HeatmapRow.Lap)), SortMemberPath = nameof(HeatmapRow.LapNumber)
+            });
+            Columns.Add(new DataGridTextColumn
+            {
+                Header = UiText.LapTime, Binding = new Binding(nameof(HeatmapRow.LapTime)), SortMemberPath = nameof(HeatmapRow.LapTimeSeconds)
+            });
             for (var index = 0; index < heatmap.Columns.Count; index++)
             {
                 var column = heatmap.Columns[index];
@@ -59,6 +65,7 @@ public sealed class CornerHeatmapGrid : DataGrid
                 {
                     Header = column.Name,
                     Binding = new Binding($"{path}.{nameof(HeatmapCell.Label)}"),
+                    SortMemberPath = $"{path}.{nameof(HeatmapCell.LossSeconds)}",
                     CellStyle = cellStyle,
                     HeaderStyle = headerStyle
                 });
@@ -66,7 +73,7 @@ public sealed class CornerHeatmapGrid : DataGrid
             FrozenColumnCount = 2;
             ItemsSource = heatmap.Rows;
         }
-        finally { rebuilding = false; }
+        finally { suppressReview = false; }
     }
 
     private static string BrushKey(HeatmapLossBand band) => band switch
@@ -78,10 +85,23 @@ public sealed class CornerHeatmapGrid : DataGrid
         _ => "HeatmapUnknownBrush"
     };
 
+    protected override void OnSorting(DataGridSortingEventArgs eventArgs)
+    {
+        // Sorting is a row-view operation, not a request to review a selected cell.
+        var previous = suppressReview;
+        suppressReview = true;
+        try
+        {
+            SelectedCells.Clear();
+            base.OnSorting(eventArgs);
+        }
+        finally { suppressReview = previous; }
+    }
+
     protected override void OnSelectedCellsChanged(SelectedCellsChangedEventArgs e)
     {
         base.OnSelectedCellsChanged(e);
-        if (rebuilding || e.AddedCells.Count == 0) return;
+        if (suppressReview || e.AddedCells.Count == 0) return;
         var cell = e.AddedCells[0];
         var cornerIndex = cell.Column.DisplayIndex - 2;
         if (cell.Item is not HeatmapRow row || cornerIndex < 0 || cornerIndex >= row.Cells.Count) return;

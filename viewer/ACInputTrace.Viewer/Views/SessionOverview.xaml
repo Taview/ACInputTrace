@@ -45,7 +45,7 @@
                     <views:CornerHeatmapGrid x:Name="HeatmapGrid" Style="{StaticResource {x:Type DataGrid}}" Heatmap="{Binding Overview.Heatmap}" ReviewCommand="{Binding ReviewCornerCommand}" AutoGenerateColumns="False" IsReadOnly="True"
                               SelectionMode="Single" SelectionUnit="Cell"
                               CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False"
-                              CanUserSortColumns="False" EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                              CanUserSortColumns="True" EnableRowVirtualization="True" EnableColumnVirtualization="True"
                               HeadersVisibility="Column" GridLinesVisibility="None" BorderThickness="0"
                               RowBackground="{StaticResource PanelBrush}" AlternatingRowBackground="{StaticResource BackgroundBrush}"
                               ColumnWidth="Auto" MinColumnWidth="64" HorizontalScrollBarVisibility="Auto"/>

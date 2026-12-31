@@ -5,8 +5,8 @@ using ACInputTrace.Core.Model;
 namespace ACInputTrace.Viewer.Presentation;
 
 public sealed record CornerReview(TelemetryLap Lap, TrackSection Section, TelemetryLap? Reference);
-public sealed record HeatmapCell(string Label, HeatmapLossBand LossBand, string Description, CornerReview? Review);
-public sealed record HeatmapRow(string Lap, string LapTime, IReadOnlyList<HeatmapCell> Cells);
+public sealed record HeatmapCell(string Label, double? LossSeconds, HeatmapLossBand LossBand, string Description, CornerReview? Review);
+public sealed record HeatmapRow(int LapNumber, string Lap, double? LapTimeSeconds, string LapTime, IReadOnlyList<HeatmapCell> Cells);
 public sealed record HeatmapColumn(string Name, string Description, SectionGroupLabel? Group);
 public sealed record CornerHeatmap(IReadOnlyList<HeatmapColumn> Columns, IReadOnlyList<HeatmapRow> Rows, IReadOnlyList<SectionHeaderSpan> SectionHeaders);
 public sealed record CornerPriority(string Title, string TypicalLoss, string SelectedLoss, string Details, CornerReview? Review)
@@ -40,10 +40,14 @@ public sealed class SessionOverviewDisplay
                 : string.Format(UiText.MissingReferenceColumn, label.Description);
             return new HeatmapColumn(label.CandidateLabel, description, label.Group);
         }).ToArray();
-        var rows = session.Laps.OrderBy(lap => lap.Number).Select(lap => new HeatmapRow(
-            new LapChoice(lap).ShortLabel + (ReferenceEquals(lap, session.BestLap) ? UiText.BestSuffix : ""),
-            FormatLapTime(lap.Result.IsComplete ? lap.Result.Time.TotalSeconds : null),
-            analysis.Corners.Select(corner => CreateCell(lap, corner)).ToArray())).ToArray();
+        var rows = session.Laps.OrderBy(lap => lap.Number).Select(lap =>
+        {
+            double? seconds = lap.Result.IsComplete ? lap.Result.Time.TotalSeconds : null;
+            return new HeatmapRow(lap.Number,
+                new LapChoice(lap).ShortLabel + (ReferenceEquals(lap, session.BestLap) ? UiText.BestSuffix : ""),
+                seconds, FormatLapTime(seconds),
+                analysis.Corners.Select(corner => CreateCell(lap, corner)).ToArray());
+        }).ToArray();
         Heatmap = new(columns, rows, SectionHeaderSpan.Create(columns.Select(column => column.Group).ToArray()));
     }
 
@@ -74,7 +78,7 @@ public sealed class SessionOverviewDisplay
             string.Format(UiText.HeatmapCellDetails, labels.For(corner.Section).Description, lap.Number, metrics.DurationSeconds, corner.FastestLap.Number);
         if (!lap.Result.IsReferenceEligible) description += UiText.UnverifiedLapSuffix;
         return new(comparison is null ? UiText.NotAvailable : Signed(comparison.LossSeconds),
-            CornerHeatmapScale.ForLoss(comparison?.LossSeconds, lap.Result.IsReferenceEligible), description, review);
+            comparison?.LossSeconds, CornerHeatmapScale.ForLoss(comparison?.LossSeconds, lap.Result.IsReferenceEligible), description, review);
     }
 
     private CornerPriority CreatePriority(CornerSummary corner, CornerComparison? comparison, TelemetryLap? lap)
