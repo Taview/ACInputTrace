@@ -35,3 +35,5 @@ jobs:
           }
       - name: Run core tests
         run: dotnet test viewer/ACInputTrace.Tests/ACInputTrace.Tests.csproj --configuration Release --no-build
+      - name: Run WPF view tests
+        run: dotnet test viewer/ACInputTrace.Viewer.Tests/ACInputTrace.Viewer.Tests.csproj --configuration Release --no-build
