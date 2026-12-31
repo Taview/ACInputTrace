@@ -10,6 +10,14 @@ public sealed class PlanarRotation
         Sine = Math.Sin(radians);
     }
 
+    /// <summary>Wraps a finite angle into the signed half-turn range, preserving both endpoints.</summary>
+    public static double NormalizeDegrees(double degrees)
+    {
+        if (!double.IsFinite(degrees)) return 0;
+        var wrapped = degrees % 360;
+        return wrapped > 180 ? wrapped - 360 : wrapped < -180 ? wrapped + 360 : wrapped;
+    }
+
     public double Cosine { get; }
     public double Sine { get; }
 

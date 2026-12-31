@@ -106,11 +106,13 @@
                                     <Button Content="{Binding Replay.PeakText}" IsEnabled="{Binding Replay.CanSeekPeak}" Command="{Binding Replay.SeekPeakCommand}" Margin="7,0,5,0"/>
                                     <Button Content="{x:Static resources:UiText.Fit}" Command="{Binding FitCommand, ElementName=Map}"/>
                                     <TextBlock Text="{x:Static resources:UiText.Rotation}" Style="{StaticResource MutedText}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                    <Button Content="{x:Static resources:UiText.RotateMapCounterclockwise}" Command="{Binding Replay.RotateMapCounterclockwiseCommand}" IsEnabled="{Binding Replay.HasSession}" Margin="6,0,0,0"/>
                                     <Slider Minimum="{x:Static presentation:ReplayViewModel.MinimumMapRotation}" Maximum="{x:Static presentation:ReplayViewModel.MaximumMapRotation}"
                                             TickFrequency="1" IsSnapToTickEnabled="True"
                                             Value="{Binding Replay.MapRotationDegrees, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="105" Margin="6,0" VerticalAlignment="Center"
                                             IsEnabled="{Binding Replay.HasSession}"/>
                                     <TextBlock Text="{Binding Replay.MapRotationDegrees, StringFormat={}{0:0}°}" MinWidth="38" VerticalAlignment="Center"/>
+                                    <Button Content="{x:Static resources:UiText.RotateMapClockwise}" Command="{Binding Replay.RotateMapClockwiseCommand}" IsEnabled="{Binding Replay.HasSession}"/>
                                     <Button Content="{x:Static resources:UiText.ResetRotation}" Command="{Binding Replay.ResetMapOrientationCommand}" IsEnabled="{Binding Replay.HasSession}" Margin="4,0"/>
                                     <Button Content="{x:Static resources:UiText.SaveOrientation}" Command="{Binding Replay.SaveMapOrientationCommand}"/>
                                     <TextBlock Text="{Binding Replay.MapOrientationStatus}" Style="{StaticResource MutedText}" Margin="6,0" VerticalAlignment="Center"/>

@@ -25,6 +25,7 @@ public sealed class ReplayViewModel : ObservableObject
     private double mapZoom = 1;
     public const double MinimumMapRotation = -180;
     public const double MaximumMapRotation = 180;
+    private const double QuarterTurnDegrees = 90;
     private double mapRotationDegrees;
     private string? mapTrackId;
     private string? mapLayout;
@@ -39,6 +40,8 @@ public sealed class ReplayViewModel : ObservableObject
         this.motion = motion;
         this.settingsStore = settingsStore;
         SaveMapOrientationCommand = new RelayCommand(SaveMapOrientation, () => !string.IsNullOrWhiteSpace(mapTrackId));
+        RotateMapCounterclockwiseCommand = new RelayCommand(() => RotateMap(-QuarterTurnDegrees));
+        RotateMapClockwiseCommand = new RelayCommand(() => RotateMap(QuarterTurnDegrees));
         ResetMapOrientationCommand = new RelayCommand(() => MapRotationDegrees = 0);
         TogglePlaybackCommand = new RelayCommand(TogglePlayback, () => CanPlay);
         RestartCommand = new RelayCommand(() => Seek(RangeStartSeconds), () => HasSession);
@@ -49,6 +52,8 @@ public sealed class ReplayViewModel : ObservableObject
     }
 
     public IRelayCommand SaveMapOrientationCommand { get; }
+    public IRelayCommand RotateMapCounterclockwiseCommand { get; }
+    public IRelayCommand RotateMapClockwiseCommand { get; }
     public IRelayCommand ResetMapOrientationCommand { get; }
     public IRelayCommand TogglePlaybackCommand { get; }
     public IRelayCommand RestartCommand { get; }
@@ -156,6 +161,9 @@ public sealed class ReplayViewModel : ObservableObject
         MapOrientationStatus = result.Error is null ? "" : UiText.SettingsReadFailed;
         SaveMapOrientationCommand.NotifyCanExecuteChanged();
     }
+
+    private void RotateMap(double deltaDegrees) =>
+        MapRotationDegrees = PlanarRotation.NormalizeDegrees(MapRotationDegrees + deltaDegrees);
 
     private void SaveMapOrientation()
     {

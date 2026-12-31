@@ -154,6 +154,8 @@ public static class UiText
     public static string WhatToWorkOn => Get(nameof(WhatToWorkOn));
     public static string Zoom => Get(nameof(Zoom));
     public static string Rotation => Get(nameof(Rotation));
+    public static string RotateMapCounterclockwise => Get(nameof(RotateMapCounterclockwise));
+    public static string RotateMapClockwise => Get(nameof(RotateMapClockwise));
     public static string ResetRotation => Get(nameof(ResetRotation));
     public static string SaveOrientation => Get(nameof(SaveOrientation));
     public static string MapOrientationSaved => Get(nameof(MapOrientationSaved));

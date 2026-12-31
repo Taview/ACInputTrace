@@ -455,6 +455,12 @@
   <data name="Rotation" xml:space="preserve">
     <value>Rotation</value>
   </data>
+  <data name="RotateMapCounterclockwise" xml:space="preserve">
+    <value>−90°</value>
+  </data>
+  <data name="RotateMapClockwise" xml:space="preserve">
+    <value>+90°</value>
+  </data>
   <data name="ResetRotation" xml:space="preserve">
     <value>Reset rotation</value>
   </data>

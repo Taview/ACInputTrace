@@ -6,6 +6,20 @@ namespace ACInputTrace.Tests;
 public sealed class PlanarRotationTests
 {
     [Theory]
+    [InlineData(0, 90, 90)]
+    [InlineData(90, 90, 180)]
+    [InlineData(180, 90, -90)]
+    [InlineData(-90, -90, -180)]
+    [InlineData(-180, -90, 90)]
+    [InlineData(135, 90, -135)]
+    [InlineData(-135, -90, 135)]
+    [InlineData(45, -90, -45)]
+    public void WrapsQuarterTurnWithinSliderRange(double initial, double delta, double expected)
+    {
+        Assert.Equal(expected, PlanarRotation.NormalizeDegrees(initial + delta));
+    }
+
+    [Theory]
     [InlineData(0, 3, 4)]
     [InlineData(90, -4, 3)]
     [InlineData(-90, 4, -3)]
