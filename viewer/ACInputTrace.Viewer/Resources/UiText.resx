@@ -85,7 +85,7 @@
     <value>Curvature peak → exit</value>
   </data>
   <data name="DistanceAlignedDelta" xml:space="preserve">
-    <value>Lap Delta</value>
+    <value>Lap delta at position</value>
   </data>
   <data name="Entry" xml:space="preserve">
     <value>Entry</value>
@@ -447,13 +447,13 @@
     <value>Zoom</value>
   </data>
   <data name="SectionTotalVsGhost" xml:space="preserve">
-    <value>Sector Summary</value>
+    <value>Sector summary (static)</value>
   </data>
   <data name="LapTotalVsGhost" xml:space="preserve">
     <value>Lap total vs ghost</value>
   </data>
   <data name="SectionDeltaAtCursor" xml:space="preserve">
-    <value>Sector Delta at pos</value>
+    <value>Sector delta at pos</value>
   </data>
   <data name="SectionDeltaTrace" xml:space="preserve">
     <value>Δ time (s)</value>
