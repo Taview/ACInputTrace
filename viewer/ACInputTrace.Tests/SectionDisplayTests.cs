@@ -37,6 +37,8 @@ public sealed class SectionDisplayTests
         Assert.False(display.For(candidates[6]).IsNamed);
         Assert.Contains("T1", display.For(candidates[1]).Description);
         Assert.Same(candidates[2], display.For(candidates[2]).Section);
+        Assert.Equal(new[] { (1, "One"), (2, "Complex"), (4, "Repeated"), (5, "Repeated"), (6, "T6") },
+            display.CircuitLabels(candidates).Select(label => (label.Candidate.Number, label.Name)));
     }
 
     [Fact]
@@ -47,6 +49,8 @@ public sealed class SectionDisplayTests
         Assert.Equal("T5", display.For(candidate).Name);
         Assert.False(display.For(candidate).IsNamed);
         Assert.Equal("T5", SectionDisplay.Empty.For(candidate).Name);
+        Assert.Equal((candidate, "T5"), Assert.Single(display.CircuitLabels([TrackSection.FullCircuit, candidate])));
+        Assert.Equal((candidate, "T5"), Assert.Single(SectionDisplay.Empty.CircuitLabels([candidate])));
     }
 
     [Fact]
@@ -63,6 +67,8 @@ public sealed class SectionDisplayTests
         Assert.Equal(spans[0].Group, spans[2].Group);
         Assert.Equal("Start · T1", display.For(candidates[1]).SelectorLabel);
         Assert.Equal("Start · T3", display.For(candidates[3]).SelectorLabel);
+        Assert.Equal(new[] { (1, "Start"), (2, "Middle") },
+            display.CircuitLabels(candidates).Select(label => (label.Candidate.Number, label.Name)));
     }
 
     private static TrackSection Candidate(int number, double peak) =>

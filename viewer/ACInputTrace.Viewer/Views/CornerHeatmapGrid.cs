@@ -71,6 +71,13 @@ public sealed class CornerHeatmapGrid : DataGrid
                 });
             }
             FrozenColumnCount = 2;
+            foreach (var span in heatmap.SectionHeaders)
+            {
+                var minimum = HeatmapSectionHeaders.CaptionMinimumColumnWidth(this, span);
+                if (minimum <= MinColumnWidth) continue;
+                for (var index = span.StartColumn; index < span.StartColumn + span.ColumnCount; index++)
+                    Columns[FrozenColumnCount + index].MinWidth = minimum;
+            }
             ItemsSource = heatmap.Rows;
         }
         finally { suppressReview = false; }

@@ -65,6 +65,25 @@ public sealed class SectionDisplay
     public IReadOnlyList<SectionChoice> Choices { get; }
     public SectionChoice For(TrackSection section) => choices.TryGetValue(section, out var choice) ? choice : OrdinalChoice(section);
 
+    /// <summary>A full-circuit map uses one caption for each named region, anchored at its first
+    /// available curvature peak. Unnamed candidates retain their individual ordinal labels.</summary>
+    public IEnumerable<(TrackSection Candidate, string Name)> CircuitLabels(IEnumerable<TrackSection> sections)
+    {
+        var shownGroups = new HashSet<SectionGroupLabel>();
+        foreach (var section in sections)
+        {
+            if (section.Number == 0 || !section.CurvaturePeakProgress.HasValue) continue;
+            var choice = For(section);
+            if (choice.Group is { } group)
+            {
+                if (shownGroups.Add(group))
+                    yield return (section, group.Name);
+            }
+            else
+                yield return (section, choice.CandidateLabel);
+        }
+    }
+
     private static SectionChoice OrdinalChoice(TrackSection section)
     {
         var name = OrdinalName(section);

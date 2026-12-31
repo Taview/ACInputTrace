@@ -238,9 +238,9 @@ public sealed class TrackMap : LayeredDrawingSurface
         if (timeline.Section.Number == 0)
         {
             mapLabels.Add((track.Points[0].Center, RenderPalette.FormatText(UiText.StartFinish, labelPixelsPerDip)));
-            foreach (var candidate in timeline.Session.Sections)
+            foreach (var (candidate, name) in SectionLabels.CircuitLabels(timeline.Session.Sections))
                 if (candidate.CurvaturePeakProgress is { } progress)
-                    mapLabels.Add((track.AtProgress(progress).Center, RenderPalette.FormatText(SectionLabels.For(candidate).Name, labelPixelsPerDip)));
+                    mapLabels.Add((track.AtProgress(progress).Center, RenderPalette.FormatText(name, labelPixelsPerDip)));
         }
         else
         {

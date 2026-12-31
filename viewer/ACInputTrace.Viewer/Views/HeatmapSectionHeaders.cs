@@ -142,7 +142,6 @@ public sealed class HeatmapSectionHeaders : FrameworkElement
         var foreground = (Brush)FindResource("TextBrush");
         borderPen = new Pen((Brush)FindResource("BorderBrush"), 1);
         if (borderPen.CanFreeze) borderPen.Freeze();
-        var typeface = new Typeface(grid.FontFamily, grid.FontStyle, FontWeights.SemiBold, grid.FontStretch);
         var desiredHeight = MinimumBandHeight;
         blocks.Clear();
         foreach (var span in heatmap.SectionHeaders)
@@ -151,17 +150,30 @@ public sealed class HeatmapSectionHeaders : FrameworkElement
             var left = offsets[start];
             var width = offsets[start + span.ColumnCount] - left;
             if (width <= 0) continue;
-            var text = new FormattedText(span.Group.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                typeface, grid.FontSize, foreground, dpi)
-            {
-                MaxTextWidth = Math.Max(1, width - HorizontalPadding * 2),
-                TextAlignment = TextAlignment.Center
-            };
+            var text = FormatCaption(grid, span.Group.Name, foreground, dpi);
+            text.MaxTextWidth = Math.Max(1, width - HorizontalPadding * 2);
+            text.TextAlignment = TextAlignment.Center;
             desiredHeight = Math.Max(desiredHeight, text.Height + VerticalPadding * 2);
             blocks.Add(new(left, width, text));
         }
         SetBandHeight(desiredHeight);
     }
+
+    // Keep native DataGrid auto-sizing; only reserve enough width for an unbroken caption word.
+    // The total minimum is shared across the columns covered by the spanning header.
+    internal static double CaptionMinimumColumnWidth(CornerHeatmapGrid grid, SectionHeaderSpan span)
+    {
+        var dpi = VisualTreeHelper.GetDpi(grid).PixelsPerDip;
+        var wordWidth = span.Group.Name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(word => FormatCaption(grid, word, Brushes.Transparent, dpi).Width)
+            .DefaultIfEmpty(0).Max();
+        return Math.Ceiling((wordWidth + HorizontalPadding * 2) / span.ColumnCount);
+    }
+
+    private static FormattedText FormatCaption(CornerHeatmapGrid grid, string caption, Brush brush, double dpi) =>
+        new(caption, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(grid.FontFamily, grid.FontStyle, FontWeights.SemiBold, grid.FontStretch),
+            grid.FontSize, brush, dpi) { Trimming = TextTrimming.None };
 
     private void SetBandHeight(double value)
     {
