@@ -123,7 +123,7 @@ public sealed class SessionImporterTests : IDisposable
     }
 
     [Fact]
-    public void ImportsOnlyExactSessionSectionSidecarAndKeepsExistingCurvatureCandidates()
+    public void ImportsOnlyExactSessionSectionSidecarAndAssignsPeaksWithinConfiguredSections()
     {
         var otherId = Prefix + "_s1";
         WriteGeometry(SessionId);
@@ -160,13 +160,14 @@ public sealed class SessionImporterTests : IDisposable
         var matched = imported.Sessions.Single(session => session.Identity.Id == SessionId);
         var map = Assert.IsType<TrackSectionMap>(matched.SimulatorSections);
         Assert.Equal(new[] { 12, 5, 9 }, map.Definitions.Select(definition => definition.SourceIndex).ToArray());
-        Assert.Equal("Courbe = Étoile", map.AtProgress(.4).Name);
-        Assert.True(map.AtProgress(0).WrapsStartFinish);
+        Assert.Equal("Courbe = Étoile", map.AtProgress(.4)!.Name);
+        Assert.True(map.AtProgress(0)!.WrapsStartFinish);
         Assert.Equal(.6, map.NamedCoverage, 10);
-        Assert.Equal(4, matched.Sections.Count - 1);
-        Assert.Equal(new[] { "Main straight", null, "Courbe = Étoile", null }, matched.Sections.Skip(1).Select(section => section.Name));
-        Assert.Equal(before.Sections.Sum(section => section.Peaks.Count), matched.Sections.Sum(section => section.Peaks.Count));
-        Assert.Equal(1, matched.Sections.Skip(1).Sum(section => section.LengthProgress), 8);
+        Assert.Equal(2, matched.Sections.Count - 1);
+        Assert.Equal(new[] { "Main straight", "Courbe = Étoile" }, matched.Sections.Skip(1).Select(section => section.Name));
+        Assert.Equal(before.Sections.SelectMany(section => section.Peaks).Count(peak => map.AtProgress(peak.Progress) is not null),
+            matched.Sections.Sum(section => section.Peaks.Count));
+        Assert.Equal(.6, matched.Sections.Skip(1).Sum(section => section.LengthProgress), 8);
         Assert.Null(imported.Sessions.Single(session => session.Identity.Id == otherId).SimulatorSections);
     }
 

@@ -1,7 +1,7 @@
 namespace ACInputTrace.Core.Model;
 
 /// <summary>
-/// Preserves simulator definitions and partitions the circuit into named and unnamed regions.
+/// Preserves only simulator-defined regions; gaps remain uncovered.
 /// No assumed track-specific turn numbering or driving-line geometry.
 /// </summary>
 public sealed class TrackSectionMap
@@ -38,16 +38,14 @@ public sealed class TrackSectionMap
             var interval = fragment.Interval;
             if (interval.StartProgress < cursor)
                 throw new FormatException($"Overlapping range in SECTION_{fragment.Definition.SourceIndex}.");
-            if (interval.StartProgress > cursor)
-                regions.Add(new(null, [new(cursor, interval.StartProgress)], []));
             regions.Add(new(fragment.Definition.Name, [interval], [fragment.Definition.SourceIndex]));
             cursor = interval.EndProgress;
         }
-        if (cursor < 1) regions.Add(new(null, [new(cursor, 1)], []));
 
-        // Only join adjacent end/start fragments with the same name (including
-        // an unnamed gap across the seam). Keep disjoint repeated names separate.
-        if (regions.Count > 1 && string.Equals(regions[0].Name, regions[^1].Name, StringComparison.Ordinal))
+        // Only join touching end/start fragments with the same name.
+        // Keep disjoint repeated names separate, including across the seam.
+        if (regions.Count > 1 && regions[0].EntryProgress == 0 && regions[^1].ExitProgress == 1 &&
+            string.Equals(regions[0].Name, regions[^1].Name, StringComparison.Ordinal))
         {
             var first = regions[0];
             var last = regions[^1];
@@ -57,23 +55,23 @@ public sealed class TrackSectionMap
         }
 
         Regions = regions.AsReadOnly();
-        NamedCoverage = Regions.Where(region => region.IsNamed).Sum(region => region.NormalizedLength);
+        NamedCoverage = Regions.Sum(region => region.NormalizedLength);
     }
 
     /// <summary>Original simulator definitions in file order.</summary>
     public IReadOnlyList<SimulatorSectionDefinition> Definitions { get; }
 
-    /// <summary>Complete, nonoverlapping coverage; first region contains progress zero.</summary>
+    /// <summary>Nonoverlapping simulator-defined regions in circuit order. Gaps are not regions.</summary>
     public IReadOnlyList<TrackSectionRegion> Regions { get; }
 
     public double NamedCoverage { get; }
 
-    public TrackSectionRegion AtProgress(double progress)
+    public TrackSectionRegion? AtProgress(double progress)
     {
         if (!IsProgress(progress)) throw new ArgumentOutOfRangeException(nameof(progress));
         // Progress 1 and 0 identify the same point on the closed spline.
         if (progress == 1) progress = 0;
-        return Regions.First(region => region.Intervals.Any(interval =>
+        return Regions.FirstOrDefault(region => region.Intervals.Any(interval =>
             progress >= interval.StartProgress && progress < interval.EndProgress));
     }
 

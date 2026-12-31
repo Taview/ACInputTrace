@@ -24,6 +24,9 @@ public sealed class SectionDisplayTests
 
         var sections = SectionCatalog.Create(map, candidates);
         var display = new SectionDisplay(sections);
+        Assert.Equal(5, sections.Count - 1);
+        Assert.All(sections.Skip(1), section => Assert.NotNull(section.Name));
+        Assert.DoesNotContain(sections.SelectMany(section => section.Peaks), peak => peak.Progress == .95);
         var complex = Assert.Single(sections.Where(section => section.Name == "Complex"));
         Assert.Equal(.25, complex.EntryProgress);
         Assert.Equal(.4, complex.ExitProgress);
@@ -35,8 +38,6 @@ public sealed class SectionDisplayTests
         Assert.Empty(Assert.Single(sections.Where(section => section.Name == "Empty")).Peaks);
         Assert.Equal(sections.Skip(1).Select(section => section.Number), Enumerable.Range(1, sections.Count - 1));
         Assert.Equal(sections.Count - 1, display.CircuitLabels(sections).Count());
-        Assert.All(sections.Skip(1).Where(section => section.Name is null),
-            section => Assert.Equal($"S{section.Number}", display.For(section).Name));
         var spans = SectionHeaderSpan.Create(display.Choices.Skip(1).Select(choice => choice.Group).ToArray());
         Assert.All(spans, span => Assert.Equal(1, span.ColumnCount));
     }

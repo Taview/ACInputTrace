@@ -9,20 +9,19 @@ public readonly record struct TrackProgressInterval(double StartProgress, double
     public double Length => EndProgress - StartProgress;
 }
 
-/// <summary>A named section or an uncovered interval, with fragments in driving order.</summary>
+/// <summary>A configured simulator section, with fragments in driving order.</summary>
 public sealed class TrackSectionRegion
 {
-    internal TrackSectionRegion(string? name, IEnumerable<TrackProgressInterval> intervals, IEnumerable<int> sourceIndices)
+    internal TrackSectionRegion(string name, IEnumerable<TrackProgressInterval> intervals, IEnumerable<int> sourceIndices)
     {
         Name = name;
         Intervals = Array.AsReadOnly(intervals.ToArray());
         SourceIndices = Array.AsReadOnly(sourceIndices.ToArray());
     }
 
-    public string? Name { get; }
+    public string Name { get; }
     public IReadOnlyList<TrackProgressInterval> Intervals { get; }
     public IReadOnlyList<int> SourceIndices { get; }
-    public bool IsNamed => Name is not null;
     public bool WrapsStartFinish => Intervals.Count > 1;
     public double EntryProgress => Intervals[0].StartProgress;
     public double ExitProgress => Intervals[^1].EndProgress;

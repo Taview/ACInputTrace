@@ -93,7 +93,29 @@ public sealed class SessionAnalysisTests
     }
 
     [Fact]
-    public void SimulatorSectionsMeasureTheirOwnGatesIncludingUnnamedAndZeroPeakIntervals()
+    public void WithoutMetadataEachDetectedPeakWindowIsMeasuredIndependently()
+    {
+        TrackSection[] candidates =
+        [
+            TrackSection.FullCircuit, new(1, .1, .3, .2, 20), new(2, .5, .8, .6, -40)
+        ];
+        var session = Session([Lap(1, 10), Lap(2, 8)]) with
+        {
+            Sections = SectionCatalog.Create(null, candidates)
+        };
+        var report = Analyze(session);
+        Assert.Equal(2, report.Corners.Count);
+        Assert.Equal(new[] { 1, 2 }, report.Corners.Select(corner => corner.Section.Number));
+        Assert.All(report.Corners, corner =>
+        {
+            Assert.Equal(1, Assert.Single(corner.Section.Peaks).Number);
+            Assert.Equal(2, corner.ValidMeasurements);
+            Assert.Equal(2, corner.FastestLap!.Number);
+        });
+    }
+
+    [Fact]
+    public void SimulatorSectionsMeasureOnlyConfiguredGatesIncludingZeroPeakIntervals()
     {
         var lap = Lap();
         var legacy = Session([lap]);
@@ -111,7 +133,8 @@ public sealed class SessionAnalysisTests
         Assert.Equal(1, straight.FastestMetrics!.DurationSeconds, 7);
         Assert.Null(straight.FastestMetrics.ApproachSeconds);
         Assert.Null(straight.FastestMetrics.BrakeAtPeakPercent);
-        Assert.Contains(withMetadata.Corners, corner => corner.Section.Name is null && corner.FastestMetrics is not null);
+        Assert.Equal(2, withMetadata.Corners.Count);
+        Assert.All(withMetadata.Corners, corner => Assert.NotNull(corner.Section.Name));
         Assert.Null(withMetadata.MeasurementFor(lap, Corner));
     }
 

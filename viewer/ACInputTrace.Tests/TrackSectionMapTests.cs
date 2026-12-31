@@ -19,9 +19,8 @@ public sealed class TrackSectionMapTests
 
         Assert.Equal(definitions, map.Definitions.ToArray());
         Assert.Equal(.4, map.NamedCoverage, 10);
-        Assert.Equal(1, map.Regions.Sum(region => region.NormalizedLength), 10);
-        Assert.Equal(3, map.Regions.Count(region => region.IsNamed));
-        Assert.Equal(3, map.Regions.Count(region => !region.IsNamed));
+        Assert.Equal(.4, map.Regions.Sum(region => region.NormalizedLength), 10);
+        Assert.Equal(3, map.Regions.Count);
         var seam = map.Regions[0];
         Assert.Equal("Main straight", seam.Name);
         Assert.True(seam.WrapsStartFinish);
@@ -33,8 +32,8 @@ public sealed class TrackSectionMapTests
         Assert.Same(seam, map.AtProgress(0));
         Assert.Same(seam, map.AtProgress(1));
         Assert.Same(seam, map.AtProgress(.95));
-        Assert.False(map.AtProgress(.1).IsNamed);
-        Assert.Equal("Complex", map.AtProgress(.2).Name);
+        Assert.Null(map.AtProgress(.1));
+        Assert.Equal("Complex", map.AtProgress(.2)!.Name);
         Assert.NotSame(map.AtProgress(.2), map.AtProgress(.4));
     }
 
@@ -42,35 +41,42 @@ public sealed class TrackSectionMapTests
     public void AcceptsExplicitWrapAndPreservesSourceIndex()
     {
         var map = new TrackSectionMap([new(17, "Wrap", .75, .25)]);
-        Assert.Equal(2, map.Regions.Count);
+        Assert.Single(map.Regions);
         Assert.Equal(.5, map.NamedCoverage, 10);
-        var seam = map.AtProgress(0);
+        var seam = Assert.IsType<TrackSectionRegion>(map.AtProgress(0));
         Assert.True(seam.WrapsStartFinish);
         Assert.Equal(17, Assert.Single(seam.SourceIndices));
         Assert.Equal(2, seam.Intervals.Count);
         Assert.Same(seam, map.AtProgress(.75));
-        Assert.False(map.AtProgress(.25).IsNamed);
+        Assert.Null(map.AtProgress(.25));
     }
 
     [Fact]
-    public void UnnamedSeamIsAlsoOneContinuousRegion()
+    public void GapsDoNotBecomeSectionsEvenAcrossStartFinish()
     {
         var map = new TrackSectionMap([new(4, "Bend", .25, .75)]);
-        var seam = map.AtProgress(0);
-        Assert.False(seam.IsNamed);
-        Assert.True(seam.WrapsStartFinish);
-        Assert.Empty(seam.SourceIndices);
-        Assert.Same(seam, map.AtProgress(.99));
-        Assert.Equal(.5, seam.NormalizedLength, 10);
+        Assert.Null(map.AtProgress(0));
+        Assert.Null(map.AtProgress(1));
+        Assert.Null(map.AtProgress(.99));
+        Assert.Null(map.AtProgress(.1));
+        Assert.Equal(.5, Assert.Single(map.Regions).NormalizedLength, 10);
+    }
+
+    [Fact]
+    public void SameNameSeparatedBySeamGapDoesNotMerge()
+    {
+        var map = new TrackSectionMap([new(0, "Bend", 0, .1), new(1, "Bend", .8, .9)]);
         Assert.Equal(2, map.Regions.Count);
+        Assert.Null(map.AtProgress(.95));
+        Assert.All(map.Regions, region => Assert.False(region.WrapsStartFinish));
     }
 
     [Fact]
     public void DifferentNamesAtSeamRemainSeparate()
     {
         var map = new TrackSectionMap([new(4, "One", .75, 1), new(7, "Two", 0, .25)]);
-        Assert.Equal("One", map.AtProgress(.99).Name);
-        Assert.Equal("Two", map.AtProgress(0).Name);
+        Assert.Equal("One", map.AtProgress(.99)!.Name);
+        Assert.Equal("Two", map.AtProgress(0)!.Name);
         Assert.All(map.Regions, region => Assert.False(region.WrapsStartFinish));
     }
 

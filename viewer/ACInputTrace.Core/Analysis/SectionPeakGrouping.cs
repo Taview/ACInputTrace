@@ -14,7 +14,8 @@ public static class SectionPeakGrouping
         foreach (var candidate in candidates)
         {
             if (candidate.Number == 0 || candidate.CurvaturePeakProgress is not double peak) continue;
-            groups[map.AtProgress(peak)].Add(candidate);
+            if (map.AtProgress(peak) is { } region)
+                groups[region].Add(candidate);
         }
 
         return Array.AsReadOnly(map.Regions.Select(region => new SectionPeakGroup(region,

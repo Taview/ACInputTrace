@@ -369,7 +369,7 @@
     <value>{0} recorded · {1} valid completed · {2} · {3}</value>
   </data>
   <data name="SectionPeakSummaryFormat" xml:space="preserve">
-    <value> · {0} named sections · {1} unnamed sections · {2} curvature peaks</value>
+    <value> · {0} configured sections · {1} assigned curvature peaks</value>
   </data>
   <data name="SettingsReadFailed" xml:space="preserve">
     <value>Could not read saved viewer settings. Select a telemetry folder.</value>

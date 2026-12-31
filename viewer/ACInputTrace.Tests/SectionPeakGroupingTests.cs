@@ -7,7 +7,7 @@ namespace ACInputTrace.Tests;
 public sealed class SectionPeakGroupingTests
 {
     [Fact]
-    public void AssignsByPeakNotTimingGatesAndRetainsEmptyAndUnnamedRegions()
+    public void AssignsByPeakNotTimingGatesAndSkipsUnconfiguredGaps()
     {
         var map = new TrackSectionMap(
             [new(0, "Complex", .2, .4), new(1, "Straight", .5, .7), new(2, "Complex", .8, .9)]);
@@ -30,9 +30,9 @@ public sealed class SectionPeakGroupingTests
         Assert.Same(candidates[1], firstComplex.Candidates[1]);
         Assert.Empty(groups.Single(group => group.Region.Name == "Straight").Candidates);
         Assert.Equal(5, Assert.Single(groups.Single(group => ReferenceEquals(group.Region, map.AtProgress(.82))).Candidates).Number);
-        Assert.Equal(1, Assert.Single(groups.Single(group => ReferenceEquals(group.Region, map.AtProgress(.15))).Candidates).Number);
-        Assert.Equal(4, Assert.Single(groups.Single(group => ReferenceEquals(group.Region, map.AtProgress(.4))).Candidates).Number);
-        Assert.Equal(new[] { 1, 2, 3, 4, 5 }, groups.SelectMany(group => group.Candidates)
+        Assert.Null(map.AtProgress(.15));
+        Assert.Null(map.AtProgress(.4));
+        Assert.Equal(new[] { 2, 3, 5 }, groups.SelectMany(group => group.Candidates)
             .Select(candidate => candidate.Number).Order().ToArray());
     }
 
@@ -46,19 +46,17 @@ public sealed class SectionPeakGroupingTests
 
         var groups = SectionPeakGrouping.Group(map, [head, seam, tail]);
 
-        var group = Assert.Single(groups.Where(group => group.Region.IsNamed));
+        var group = Assert.Single(groups);
         Assert.True(group.Region.WrapsStartFinish);
         Assert.Equal(new[] { tail, seam, head }, group.Candidates.ToArray());
-        Assert.Empty(Assert.Single(groups.Where(group => !group.Region.IsNamed)).Candidates);
     }
 
     [Fact]
-    public void NoCalculatedPeaksStillProducesAllRegions()
+    public void NoCalculatedPeaksStillProducesConfiguredSection()
     {
         var map = new TrackSectionMap([new(0, "Straight", .1, .9)]);
         var groups = SectionPeakGrouping.Group(map, [TrackSection.FullCircuit]);
-        Assert.Equal(2, groups.Count);
-        Assert.All(groups, group => Assert.Empty(group.Candidates));
+        Assert.Empty(Assert.Single(groups).Candidates);
     }
 
     [Theory]

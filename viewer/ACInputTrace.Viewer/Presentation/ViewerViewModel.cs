@@ -91,8 +91,8 @@ public sealed class ViewerViewModel : ObservableObject
         session.BestLap is { } best ? string.Format(UiText.BestLapFormat, best.Number, best.Result.Time.ToString(@"mm\:ss\.fff")) : UiText.NoVerifiedBestLap,
         session.GeometrySource == TrackGeometrySource.SessionMatched ? UiText.SessionMatchedGeometry : UiText.LegacyManualGeometry)
         + (session.SimulatorSections is not null
-            ? string.Format(UiText.SectionPeakSummaryFormat, session.Sections.Count(section => section.Name is not null),
-                session.Sections.Count(section => section.Number != 0 && section.Name is null), session.Sections.Sum(section => section.Peaks.Count))
+            ? string.Format(UiText.SectionPeakSummaryFormat, session.Sections.Count(section => section.Number != 0),
+                session.Sections.Sum(section => section.Peaks.Count))
             : string.Format(UiText.FallbackSectionSummary, session.Sections.Count(section => section.Number != 0)));
     public RecordingSession? SelectedSession
     {
