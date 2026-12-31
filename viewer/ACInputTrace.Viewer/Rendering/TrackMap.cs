@@ -37,6 +37,8 @@ public sealed class TrackMap : LayeredDrawingSurface
     public static readonly DependencyProperty ZoomProperty = DependencyProperty.Register(nameof(Zoom), typeof(double),
         typeof(TrackMap), new FrameworkPropertyMetadata(MinimumZoom, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
             (owner, _) => ((TrackMap)owner).ResizeScene(), (_, value) => ClampZoom((double)value)));
+    public static readonly DependencyProperty RotationDegreesProperty = DependencyProperty.Register(nameof(RotationDegrees), typeof(double),
+        typeof(TrackMap), new PropertyMetadata(0.0, (owner, _) => ((TrackMap)owner).RotationChanged()));
     public static readonly DependencyProperty FollowProperty = DependencyProperty.Register(nameof(Follow), typeof(bool),
         typeof(TrackMap), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (owner, _) => ((TrackMap)owner).RenderFrame()));
     public static readonly DependencyProperty ShowVectorsProperty = DependencyProperty.Register(nameof(ShowVectors), typeof(bool),
@@ -49,6 +51,7 @@ public sealed class TrackMap : LayeredDrawingSurface
     public ReplayTimeline? Timeline { get => (ReplayTimeline?)GetValue(TimelineProperty); set => SetValue(TimelineProperty, value); }
     public ReplayFrame? Frame { get => (ReplayFrame?)GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public double Zoom { get => (double)GetValue(ZoomProperty); set => SetValue(ZoomProperty, value); }
+    public double RotationDegrees { get => (double)GetValue(RotationDegreesProperty); set => SetValue(RotationDegreesProperty, value); }
     public bool Follow { get => (bool)GetValue(FollowProperty); set => SetValue(FollowProperty, value); }
     public bool ShowVectors { get => (bool)GetValue(ShowVectorsProperty); set => SetValue(ShowVectorsProperty, value); }
     public bool ShowAllLines { get => (bool)GetValue(ShowAllLinesProperty); set => SetValue(ShowAllLinesProperty, value); }
@@ -70,7 +73,7 @@ public sealed class TrackMap : LayeredDrawingSurface
     public void Fit()
     {
         if (Timeline is not { } timeline) return;
-        camera.Fit(timeline.Session.Track, timeline.Section);
+        camera.Fit(timeline.Session.Track, timeline.Section, RotationDegrees);
         SetCurrentValue(FollowProperty, false);
         SetCurrentValue(ZoomProperty, MinimumZoom);
         ResizeScene();
@@ -92,6 +95,15 @@ public sealed class TrackMap : LayeredDrawingSurface
             Fit();
         else
             DrawScene();
+    }
+
+    private void RotationChanged()
+    {
+        if (Timeline is not { } timeline) return;
+        var center = camera.Center;
+        camera.Fit(timeline.Session.Track, timeline.Section, RotationDegrees);
+        if (Zoom > MinimumZoom || Follow) camera.Center = center;
+        ResizeScene();
     }
 
     private void ResizeScene()
@@ -196,12 +208,12 @@ public sealed class TrackMap : LayeredDrawingSurface
         var center = camera.Project(sample.Position.Planar);
         if (!new Rect(RenderSize).Contains(center)) return;
         if ((heading ?? travel ?? estimate) is { } direction)
-            VehicleGlyph.DrawCar(context, center, direction, body);
+            VehicleGlyph.DrawCar(context, center, camera.RotateDirection(direction), body);
         else
             context.DrawEllipse(body, RenderPalette.VehicleOutline, center, 5, 5);
         if (!vectors) return;
-        if (travel is { } velocity) VehicleGlyph.DrawArrow(context, center, velocity, VelocityArrowPixels, RenderPalette.VelocityPen);
-        if (heading is { } forward) VehicleGlyph.DrawArrow(context, center, forward, HeadingArrowPixels, RenderPalette.HeadingPen);
+        if (travel is { } velocity) VehicleGlyph.DrawArrow(context, center, camera.RotateDirection(velocity), VelocityArrowPixels, RenderPalette.VelocityPen);
+        if (heading is { } forward) VehicleGlyph.DrawArrow(context, center, camera.RotateDirection(forward), HeadingArrowPixels, RenderPalette.HeadingPen);
     }
 
     private static double ClampZoom(double zoom) => double.IsNaN(zoom)

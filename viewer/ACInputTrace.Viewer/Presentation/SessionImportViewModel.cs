@@ -68,7 +68,7 @@ public sealed class SessionImportViewModel : ObservableObject
     {
         if (dialogs.SelectTelemetryFolder(settings.TelemetryFolder) is not { } folder) return;
         settings = settings with { TelemetryFolder = folder };
-        var settingsError = settingsStore.Save(settings);
+        var settingsError = settingsStore.Update(current => current with { TelemetryFolder = folder });
         await LoadAsync(folder, settingsError, cancellationToken);
     }
 

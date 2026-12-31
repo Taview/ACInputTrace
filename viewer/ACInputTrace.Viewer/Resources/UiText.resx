@@ -452,4 +452,16 @@
   <data name="SectionDeltaTrace" xml:space="preserve">
     <value>Δ time (s)</value>
   </data>
+  <data name="Rotation" xml:space="preserve">
+    <value>Rotation</value>
+  </data>
+  <data name="ResetRotation" xml:space="preserve">
+    <value>Reset rotation</value>
+  </data>
+  <data name="SaveOrientation" xml:space="preserve">
+    <value>Save orientation</value>
+  </data>
+  <data name="MapOrientationSaved" xml:space="preserve">
+    <value>Orientation saved</value>
+  </data>
 </root>

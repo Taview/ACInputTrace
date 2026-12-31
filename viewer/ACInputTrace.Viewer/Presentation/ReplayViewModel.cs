@@ -1,4 +1,5 @@
 using ACInputTrace.Core.Analysis;
+using ACInputTrace.Core.Configuration;
 using ACInputTrace.Core.Model;
 using ACInputTrace.Core.Playback;
 using ACInputTrace.Viewer.Resources;
@@ -14,6 +15,7 @@ public sealed class ReplayViewModel : ObservableObject
     private const double PeakReviewZoom = 3;
     private const double SeekToleranceSeconds = 0.000001;
     private readonly MotionAnalyzer motion;
+    private readonly ViewerSettingsStore settingsStore;
     private GhostSynchronization synchronization = GhostSynchronization.Distance;
     private bool isPlaying;
     private bool updatingTimeline;
@@ -21,14 +23,23 @@ public sealed class ReplayViewModel : ObservableObject
     private double playbackRate = 1;
     private TimeSpan readoutElapsed;
     private double mapZoom = 1;
+    public const double MinimumMapRotation = -180;
+    public const double MaximumMapRotation = 180;
+    private double mapRotationDegrees;
+    private string? mapTrackId;
+    private string? mapLayout;
+    private string mapOrientationStatus = "";
     private bool followCar;
     private bool showVectors = true;
     private bool showAllLines;
     private bool showSpline;
 
-    public ReplayViewModel(MotionAnalyzer motion)
+    public ReplayViewModel(MotionAnalyzer motion, ViewerSettingsStore settingsStore)
     {
         this.motion = motion;
+        this.settingsStore = settingsStore;
+        SaveMapOrientationCommand = new RelayCommand(SaveMapOrientation, () => !string.IsNullOrWhiteSpace(mapTrackId));
+        ResetMapOrientationCommand = new RelayCommand(() => MapRotationDegrees = 0);
         TogglePlaybackCommand = new RelayCommand(TogglePlayback, () => CanPlay);
         RestartCommand = new RelayCommand(() => Seek(RangeStartSeconds), () => HasSession);
         PreviousSampleCommand = new RelayCommand(() => Step(-1), () => HasSession);
@@ -37,6 +48,8 @@ public sealed class ReplayViewModel : ObservableObject
         SeekPeakCommand = new RelayCommand(ReviewPeak, () => CanSeekPeak);
     }
 
+    public IRelayCommand SaveMapOrientationCommand { get; }
+    public IRelayCommand ResetMapOrientationCommand { get; }
     public IRelayCommand TogglePlaybackCommand { get; }
     public IRelayCommand RestartCommand { get; }
     public IRelayCommand PreviousSampleCommand { get; }
@@ -45,6 +58,16 @@ public sealed class ReplayViewModel : ObservableObject
     public IRelayCommand SeekPeakCommand { get; }
 
     public double MapZoom { get => mapZoom; set => SetProperty(ref mapZoom, value); }
+    public double MapRotationDegrees
+    {
+        get => mapRotationDegrees;
+        set
+        {
+            var degrees = double.IsFinite(value) ? Math.Clamp(value, MinimumMapRotation, MaximumMapRotation) : 0;
+            if (SetProperty(ref mapRotationDegrees, degrees)) MapOrientationStatus = "";
+        }
+    }
+    public string MapOrientationStatus { get => mapOrientationStatus; private set => SetProperty(ref mapOrientationStatus, value); }
     public bool FollowCar { get => followCar; set => SetProperty(ref followCar, value); }
     public bool ShowVectors { get => showVectors; set => SetProperty(ref showVectors, value); }
     public bool ShowAllLines { get => showAllLines; set => SetProperty(ref showAllLines, value); }
@@ -99,6 +122,7 @@ public sealed class ReplayViewModel : ObservableObject
         {
             Timeline = new(session, lap, ghost, section, motion);
             positionSeconds = progress is { } distance ? Timeline.TimeAtProgress(distance) ?? Timeline.StartSeconds : Timeline.StartSeconds;
+            RestoreMapOrientation(session.Identity);
             OnPropertyChanged(nameof(Timeline));
             OnPropertyChanged(nameof(TotalDeltaLabel));
             OnPropertyChanged(nameof(TotalDeltaText));
@@ -119,6 +143,27 @@ public sealed class ReplayViewModel : ObservableObject
             RefreshFrame(true);
         }
         finally { updatingTimeline = false; }
+    }
+
+    private void RestoreMapOrientation(SessionIdentity identity)
+    {
+        if (string.Equals(mapTrackId, identity.TrackId, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(mapLayout, identity.Layout, StringComparison.OrdinalIgnoreCase)) return;
+        mapTrackId = identity.TrackId;
+        mapLayout = identity.Layout;
+        var result = settingsStore.Load();
+        MapRotationDegrees = result.Settings.MapRotationFor(identity.TrackId, identity.Layout);
+        MapOrientationStatus = result.Error is null ? "" : UiText.SettingsReadFailed;
+        SaveMapOrientationCommand.NotifyCanExecuteChanged();
+    }
+
+    private void SaveMapOrientation()
+    {
+        if (string.IsNullOrWhiteSpace(mapTrackId)) return;
+        var trackId = mapTrackId;
+        var layout = mapLayout ?? "";
+        var error = settingsStore.Update(settings => settings.WithMapRotation(trackId, layout, MapRotationDegrees));
+        MapOrientationStatus = error is null ? UiText.MapOrientationSaved : $"{UiText.SettingsWriteFailed} {error}";
     }
 
     public void TogglePlayback()

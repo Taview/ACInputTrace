@@ -15,7 +15,7 @@ internal static class VehicleGlyph
     {
         var length = VehicleLength * sizeMultiplier;
         var width = VehicleWidth * sizeMultiplier;
-        // World X/Z are both negated by the map projection; screen forward is negative Y.
+        // Direction is expressed in the camera plane before the X/Z-to-screen sign reversal.
         var angle = Math.Atan2(-direction.X, direction.Z) * 180 / Math.PI;
         context.PushTransform(new RotateTransform(angle, center.X, center.Y));
         context.DrawRoundedRectangle(body, RenderPalette.VehicleOutline,

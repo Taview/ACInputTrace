@@ -22,9 +22,10 @@ public partial class App : Application
         var sectionAnalyzer = new SectionAnalyzer(options);
         var settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "ACInputTrace", "settings.json");
+        var settingsStore = new ViewerSettingsStore(settingsPath);
         import = new(new SessionImporter(options), new SessionAnalyzer(sectionAnalyzer),
-            new ViewerSettingsStore(settingsPath), new ViewerDialogs());
-        var viewer = new ViewerViewModel(import, new ReplayViewModel(new MotionAnalyzer(options)), new CornerAnalysisViewModel(sectionAnalyzer),
+            settingsStore, new ViewerDialogs());
+        var viewer = new ViewerViewModel(import, new ReplayViewModel(new MotionAnalyzer(options), settingsStore), new CornerAnalysisViewModel(sectionAnalyzer),
             new GhostReferenceSelector(new GhostCompatibility(options)));
         MainWindow = new MainWindow { DataContext = viewer };
         clock = new(viewer.Replay.Tick);
