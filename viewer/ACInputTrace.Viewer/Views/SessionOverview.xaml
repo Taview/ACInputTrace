@@ -48,7 +48,7 @@
                               CanUserSortColumns="False" EnableRowVirtualization="True" EnableColumnVirtualization="True"
                               HeadersVisibility="Column" GridLinesVisibility="None" BorderThickness="0"
                               RowBackground="{StaticResource PanelBrush}" AlternatingRowBackground="{StaticResource BackgroundBrush}"
-                              MinColumnWidth="64" HorizontalScrollBarVisibility="Auto"/>
+                              ColumnWidth="Auto" MinColumnWidth="64" HorizontalScrollBarVisibility="Auto"/>
                 </DockPanel>
             </Border>
             <GridSplitter Grid.Column="1" Style="{StaticResource PaneSplitter}"

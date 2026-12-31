@@ -34,9 +34,8 @@ public sealed class CornerHeatmapGrid : DataGrid
             FrozenColumnCount = 0;
             Columns.Clear();
             if (Heatmap is not { } heatmap) return;
-            var hasNamedSections = heatmap.SectionHeaders.Count > 0;
-            Columns.Add(new DataGridTextColumn { Header = UiText.Lap, Binding = new Binding(nameof(HeatmapRow.Lap)), Width = 80 });
-            Columns.Add(new DataGridTextColumn { Header = UiText.LapTime, Binding = new Binding(nameof(HeatmapRow.LapTime)), Width = 88 });
+            Columns.Add(new DataGridTextColumn { Header = UiText.Lap, Binding = new Binding(nameof(HeatmapRow.Lap)) });
+            Columns.Add(new DataGridTextColumn { Header = UiText.LapTime, Binding = new Binding(nameof(HeatmapRow.LapTime)) });
             for (var index = 0; index < heatmap.Columns.Count; index++)
             {
                 var column = heatmap.Columns[index];
@@ -61,9 +60,7 @@ public sealed class CornerHeatmapGrid : DataGrid
                     Header = column.Name,
                     Binding = new Binding($"{path}.{nameof(HeatmapCell.Label)}"),
                     CellStyle = cellStyle,
-                    HeaderStyle = headerStyle,
-                    Width = hasNamedSections ? new DataGridLength(72) : new DataGridLength(1, DataGridLengthUnitType.Star),
-                    MinWidth = 66
+                    HeaderStyle = headerStyle
                 });
             }
             FrozenColumnCount = 2;
