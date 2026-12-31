@@ -50,8 +50,8 @@
                               SelectionMode="Single" SelectionUnit="Cell"
                               CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False"
                               CanUserSortColumns="True" EnableRowVirtualization="True" EnableColumnVirtualization="True"
-                              HeadersVisibility="Column" GridLinesVisibility="None" BorderThickness="0"
-                              RowBackground="{StaticResource PanelBrush}" AlternatingRowBackground="{StaticResource BackgroundBrush}"
+                              HeadersVisibility="Column" GridLinesVisibility="None"
+                              AlternatingRowBackground="{StaticResource BackgroundBrush}"
                               ColumnWidth="Auto" MinColumnWidth="64" ColumnHeaderHeight="NaN" HorizontalScrollBarVisibility="Auto"/>
                 </DockPanel>
             </Border>

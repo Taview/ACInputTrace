@@ -367,6 +367,12 @@
                 <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
                 <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
                 <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+                <Setter Property="RowBackground" Value="{StaticResource PanelBrush}"/>
+                <Setter Property="AlternatingRowBackground" Value="{StaticResource AlternateRowBrush}"/>
+                <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource BorderBrush}"/>
+                <Setter Property="VerticalGridLinesBrush" Value="{StaticResource BorderBrush}"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="GridLinesVisibility" Value="Horizontal"/>
                 <Setter Property="ColumnWidth" Value="*"/>
                 <Setter Property="MinColumnWidth" Value="80"/>
                 <Setter Property="ColumnHeaderHeight" Value="33"/>

@@ -213,7 +213,7 @@
                                             </Style.Triggers>
                                         </Style>
                                     </Expander.Style>
-                                    <DataGrid ItemsSource="{Binding CornerAnalysis.Peaks}" AutoGenerateColumns="False" IsReadOnly="True"
+                                    <DataGrid x:Name="PeakComparisonGrid" ItemsSource="{Binding CornerAnalysis.Peaks}" AutoGenerateColumns="False" IsReadOnly="True"
                                               CanUserAddRows="False" CanUserDeleteRows="False" MaxHeight="180" HeadersVisibility="Column">
                                         <DataGrid.Columns>
                                             <DataGridTextColumn Header="{x:Static resources:UiText.CurvaturePeak}" Binding="{Binding Label}" SortMemberPath="Number"/>
@@ -228,11 +228,8 @@
                                         </DataGrid.Columns>
                                     </DataGrid>
                                 </Expander>
-                                <DataGrid ItemsSource="{Binding CornerAnalysis.Rows}" AutoGenerateColumns="False" IsReadOnly="True"
-                                          CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
-                                          Background="{StaticResource PanelBrush}" RowBackground="{StaticResource PanelBrush}" AlternatingRowBackground="{StaticResource AlternateRowBrush}"
-                                          Foreground="{StaticResource TextBrush}" HorizontalGridLinesBrush="{StaticResource BorderBrush}" VerticalGridLinesBrush="{StaticResource BorderBrush}"
-                                          BorderThickness="0" GridLinesVisibility="Horizontal">
+                                <DataGrid x:Name="SectionComparisonGrid" ItemsSource="{Binding CornerAnalysis.Rows}" AutoGenerateColumns="False" IsReadOnly="True"
+                                          CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="{x:Static resources:UiText.Lap}" Binding="{Binding Lap}" SortMemberPath="LapNumber"/>
                                         <DataGridTextColumn Header="{x:Static resources:UiText.TimeSeconds}" Binding="{Binding Time}" SortMemberPath="DurationSeconds"/>
