@@ -33,14 +33,10 @@ public sealed class CornerHeatmapGrid : DataGrid
             ItemsSource = null;
             FrozenColumnCount = 0;
             Columns.Clear();
-            // The shared grid theme uses a 33-DIP, one-line header. Named headers
-            // must measure their wrapped content instead of clipping the candidate identifier.
-            ClearValue(ColumnHeaderHeightProperty);
             if (Heatmap is not { } heatmap) return;
-            if (heatmap.Columns.Any(column => column.IsNamed))
-                ColumnHeaderHeight = double.NaN;
-            Columns.Add(new DataGridTextColumn { Header = UiText.Lap, Binding = new Binding(nameof(HeatmapRow.Lap)), Width = 85 });
-            Columns.Add(new DataGridTextColumn { Header = UiText.LapTime, Binding = new Binding(nameof(HeatmapRow.LapTime)), Width = 95 });
+            var hasNamedSections = heatmap.SectionHeaders.Count > 0;
+            Columns.Add(new DataGridTextColumn { Header = UiText.Lap, Binding = new Binding(nameof(HeatmapRow.Lap)), Width = 80 });
+            Columns.Add(new DataGridTextColumn { Header = UiText.LapTime, Binding = new Binding(nameof(HeatmapRow.LapTime)), Width = 88 });
             for (var index = 0; index < heatmap.Columns.Count; index++)
             {
                 var column = heatmap.Columns[index];
@@ -60,16 +56,13 @@ public sealed class CornerHeatmapGrid : DataGrid
                 var headerStyle = new Style(typeof(System.Windows.Controls.Primitives.DataGridColumnHeader),
                     (Style)FindResource(typeof(System.Windows.Controls.Primitives.DataGridColumnHeader)));
                 headerStyle.Setters.Add(new Setter(ToolTipProperty, column.Description));
-                if (column.IsNamed)
-                    headerStyle.Setters.Add(new Setter(HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
                 Columns.Add(new DataGridTextColumn
                 {
                     Header = column.Name,
-                    HeaderTemplate = column.IsNamed ? (DataTemplate)FindResource("HeatmapNamedColumnHeader") : null,
                     Binding = new Binding($"{path}.{nameof(HeatmapCell.Label)}"),
                     CellStyle = cellStyle,
                     HeaderStyle = headerStyle,
-                    Width = column.IsNamed ? new DataGridLength(140) : new DataGridLength(1, DataGridLengthUnitType.Star),
+                    Width = hasNamedSections ? new DataGridLength(72) : new DataGridLength(1, DataGridLengthUnitType.Star),
                     MinWidth = 66
                 });
             }

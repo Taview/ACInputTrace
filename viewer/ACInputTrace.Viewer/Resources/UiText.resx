@@ -72,6 +72,9 @@
   <data name="CornerHeatmap" xml:space="preserve">
     <value>Corner heatmap</value>
   </data>
+  <data name="ContinuationCandidateFormat" xml:space="preserve">
+    <value>↳ {0}</value>
+  </data>
   <data name="NamedCandidateFormat" xml:space="preserve">
     <value>{0} · {1}</value>
   </data>

@@ -3,11 +3,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:resources="clr-namespace:ACInputTrace.Viewer.Resources"
              xmlns:views="clr-namespace:ACInputTrace.Viewer.Views">
-    <UserControl.Resources>
-        <DataTemplate x:Key="HeatmapNamedColumnHeader">
-            <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
-        </DataTemplate>
-    </UserControl.Resources>
     <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -36,7 +31,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="3*" MinWidth="420"/>
                 <ColumnDefinition Width="8"/>
-                <ColumnDefinition Width="2*" MinWidth="330"/>
+                <ColumnDefinition Width="*" MinWidth="330"/>
             </Grid.ColumnDefinitions>
             <Border Style="{StaticResource Panel}" Padding="10">
                 <DockPanel>
@@ -46,7 +41,8 @@
                                    TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,4,0,0"/>
                         <TextBlock Text="{Binding HeatmapLegend}" TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,6,0,0"/>
                     </StackPanel>
-                    <views:CornerHeatmapGrid Style="{StaticResource {x:Type DataGrid}}" Heatmap="{Binding Overview.Heatmap}" ReviewCommand="{Binding ReviewCornerCommand}" AutoGenerateColumns="False" IsReadOnly="True"
+                    <views:HeatmapSectionHeaders DockPanel.Dock="Top" HeatmapGrid="{Binding ElementName=HeatmapGrid}" IsHitTestVisible="False"/>
+                    <views:CornerHeatmapGrid x:Name="HeatmapGrid" Style="{StaticResource {x:Type DataGrid}}" Heatmap="{Binding Overview.Heatmap}" ReviewCommand="{Binding ReviewCornerCommand}" AutoGenerateColumns="False" IsReadOnly="True"
                               SelectionMode="Single" SelectionUnit="Cell"
                               CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False"
                               CanUserSortColumns="False" EnableRowVirtualization="True" EnableColumnVirtualization="True"

@@ -7,8 +7,8 @@ namespace ACInputTrace.Viewer.Presentation;
 public sealed record CornerReview(TelemetryLap Lap, TrackSection Section, TelemetryLap? Reference);
 public sealed record HeatmapCell(string Label, HeatmapLossBand LossBand, string Description, CornerReview? Review);
 public sealed record HeatmapRow(string Lap, string LapTime, IReadOnlyList<HeatmapCell> Cells);
-public sealed record HeatmapColumn(string Name, string Description, bool IsNamed);
-public sealed record CornerHeatmap(IReadOnlyList<HeatmapColumn> Columns, IReadOnlyList<HeatmapRow> Rows);
+public sealed record HeatmapColumn(string Name, string Description, SectionGroupLabel? Group);
+public sealed record CornerHeatmap(IReadOnlyList<HeatmapColumn> Columns, IReadOnlyList<HeatmapRow> Rows, IReadOnlyList<SectionHeaderSpan> SectionHeaders);
 public sealed record CornerPriority(string Title, string TypicalLoss, string SelectedLoss, string Details, CornerReview? Review)
 {
     public bool CanReview => Review is not null;
@@ -38,13 +38,13 @@ public sealed class SessionOverviewDisplay
             var description = corner.FastestLap is { } reference
                 ? string.Format(UiText.ReferenceColumn, label.Description, reference.Number, corner.FastestMetrics!.DurationSeconds, corner.ValidMeasurements)
                 : string.Format(UiText.MissingReferenceColumn, label.Description);
-            return new HeatmapColumn(label.Name, description, label.IsNamed);
+            return new HeatmapColumn(label.CandidateLabel, description, label.Group);
         }).ToArray();
         var rows = session.Laps.OrderBy(lap => lap.Number).Select(lap => new HeatmapRow(
             new LapChoice(lap).ShortLabel + (ReferenceEquals(lap, session.BestLap) ? UiText.BestSuffix : ""),
             FormatLapTime(lap.Result.IsComplete ? lap.Result.Time.TotalSeconds : null),
             analysis.Corners.Select(corner => CreateCell(lap, corner)).ToArray())).ToArray();
-        Heatmap = new(columns, rows);
+        Heatmap = new(columns, rows, SectionHeaderSpan.Create(columns.Select(column => column.Group).ToArray()));
     }
 
     public IReadOnlyList<FindingDisplay> Summary { get; }

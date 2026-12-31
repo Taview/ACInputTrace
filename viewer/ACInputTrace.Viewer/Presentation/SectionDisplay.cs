@@ -3,7 +3,14 @@ using ACInputTrace.Viewer.Resources;
 
 namespace ACInputTrace.Viewer.Presentation;
 
-public sealed record SectionChoice(TrackSection Section, string Name, string Description, bool IsNamed);
+/// <summary>Presentation identity of a simulator region; equal names alone do not identify a region.</summary>
+public sealed record SectionGroupLabel(int RegionIndex, string Name);
+
+public sealed record SectionChoice(TrackSection Section, string Name, string Description, string CandidateLabel,
+    string SelectorLabel, SectionGroupLabel? Group)
+{
+    public bool IsNamed => Group is not null;
+}
 
 /// <summary>Session-specific presentation of existing curvature candidates. Names never change their timing gates.</summary>
 public sealed class SectionDisplay
@@ -24,9 +31,11 @@ public sealed class SectionDisplay
                 .Where(group => group.Count() > 1)
                 .Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            foreach (var group in groups)
+            for (var index = 0; index < groups.Count; index++)
             {
+                var group = groups[index];
                 if (group.Region.Name is not { } name) continue;
+                var groupLabel = new SectionGroupLabel(index, name);
                 foreach (var candidate in group.Candidates)
                 {
                     if (!choices.ContainsKey(candidate)) continue;
@@ -34,8 +43,19 @@ public sealed class SectionDisplay
                     var label = group.Candidates.Count > 1 || repeatedNames.Contains(name)
                         ? string.Format(UiText.NamedCandidateFormat, name, ordinal) : name;
                     choices[candidate] = new(candidate, label,
-                        string.Format(UiText.NamedCandidateDescription, name, ordinal), true);
+                        string.Format(UiText.NamedCandidateDescription, name, ordinal), ordinal, label, groupLabel);
                 }
+            }
+
+            // A wrapping region can have separated runs in the circuit's ordinal ordering.
+            // Start each run with its full name, never combine different regions with equal names.
+            SectionGroupLabel? previousGroup = null;
+            foreach (var section in orderedSections)
+            {
+                var choice = choices[section];
+                if (choice.Group is not null && choice.Group == previousGroup)
+                    choices[section] = choice with { SelectorLabel = string.Format(UiText.ContinuationCandidateFormat, choice.CandidateLabel) };
+                previousGroup = choice.Group;
             }
         }
 
@@ -48,7 +68,7 @@ public sealed class SectionDisplay
     private static SectionChoice OrdinalChoice(TrackSection section)
     {
         var name = OrdinalName(section);
-        return new(section, name, name, false);
+        return new(section, name, name, name, name, null);
     }
 
     private static string OrdinalName(TrackSection section) => section.Number == 0 ? UiText.FullCircuit :

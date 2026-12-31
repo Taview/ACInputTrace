@@ -26,7 +26,13 @@ public sealed class SectionDisplayTests
 
         Assert.Equal(new[] { "Full circuit", "One", "Complex · T2", "Complex · T3",
             "Repeated · T4", "Repeated · T5", "T6" }, display.Choices.Select(choice => choice.Name));
+        Assert.Equal(new[] { "Full circuit", "One", "Complex · T2", "↳ T3",
+            "Repeated · T4", "Repeated · T5", "T6" }, display.Choices.Select(choice => choice.SelectorLabel));
         Assert.Equal(candidates, display.Choices.Select(choice => choice.Section));
+        var spans = SectionHeaderSpan.Create(display.Choices.Skip(1).Select(choice => choice.Group).ToArray());
+        Assert.Equal(new[] { ("One", 0, 1), ("Complex", 1, 2), ("Repeated", 3, 1), ("Repeated", 4, 1) },
+            spans.Select(span => (span.Group.Name, span.StartColumn, span.ColumnCount)));
+        Assert.NotEqual(spans[2].Group, spans[3].Group);
         Assert.All(display.Choices.Skip(1).Take(5), choice => Assert.True(choice.IsNamed));
         Assert.False(display.For(candidates[6]).IsNamed);
         Assert.Contains("T1", display.For(candidates[1]).Description);
@@ -41,6 +47,22 @@ public sealed class SectionDisplayTests
         Assert.Equal("T5", display.For(candidate).Name);
         Assert.False(display.For(candidate).IsNamed);
         Assert.Equal("T5", SectionDisplay.Empty.For(candidate).Name);
+    }
+
+    [Fact]
+    public void WrappingRegionProducesSeparateHeaderSpansAtEachEnd()
+    {
+        var map = new TrackSectionMap([new(0, "Start", .9, .1), new(1, "Middle", .4, .6)]);
+        TrackSection[] candidates = [TrackSection.FullCircuit, Candidate(1, .05), Candidate(2, .5), Candidate(3, .95)];
+
+        var display = new SectionDisplay(candidates, SectionPeakGrouping.Group(map, candidates));
+        var spans = SectionHeaderSpan.Create(display.Choices.Skip(1).Select(choice => choice.Group).ToArray());
+
+        Assert.Equal(new[] { ("Start", 0, 1), ("Middle", 1, 1), ("Start", 2, 1) },
+            spans.Select(span => (span.Group.Name, span.StartColumn, span.ColumnCount)));
+        Assert.Equal(spans[0].Group, spans[2].Group);
+        Assert.Equal("Start · T1", display.For(candidates[1]).SelectorLabel);
+        Assert.Equal("Start · T3", display.For(candidates[3]).SelectorLabel);
     }
 
     private static TrackSection Candidate(int number, double peak) =>
