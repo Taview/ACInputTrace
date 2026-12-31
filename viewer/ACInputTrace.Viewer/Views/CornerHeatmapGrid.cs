@@ -33,7 +33,12 @@ public sealed class CornerHeatmapGrid : DataGrid
             ItemsSource = null;
             FrozenColumnCount = 0;
             Columns.Clear();
+            // The shared grid theme uses a 33-DIP, one-line header. Named headers
+            // must measure their wrapped content instead of clipping the candidate identifier.
+            ClearValue(ColumnHeaderHeightProperty);
             if (Heatmap is not { } heatmap) return;
+            if (heatmap.Columns.Any(column => column.IsNamed))
+                ColumnHeaderHeight = double.NaN;
             Columns.Add(new DataGridTextColumn { Header = UiText.Lap, Binding = new Binding(nameof(HeatmapRow.Lap)), Width = 85 });
             Columns.Add(new DataGridTextColumn { Header = UiText.LapTime, Binding = new Binding(nameof(HeatmapRow.LapTime)), Width = 95 });
             for (var index = 0; index < heatmap.Columns.Count; index++)
@@ -55,11 +60,12 @@ public sealed class CornerHeatmapGrid : DataGrid
                 var headerStyle = new Style(typeof(System.Windows.Controls.Primitives.DataGridColumnHeader),
                     (Style)FindResource(typeof(System.Windows.Controls.Primitives.DataGridColumnHeader)));
                 headerStyle.Setters.Add(new Setter(ToolTipProperty, column.Description));
+                if (column.IsNamed)
+                    headerStyle.Setters.Add(new Setter(HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
                 Columns.Add(new DataGridTextColumn
                 {
-                    Header = column.IsNamed
-                        ? new TextBlock { Text = column.Name, TextWrapping = TextWrapping.Wrap, MaxWidth = 128 }
-                        : column.Name,
+                    Header = column.Name,
+                    HeaderTemplate = column.IsNamed ? (DataTemplate)FindResource("HeatmapNamedColumnHeader") : null,
                     Binding = new Binding($"{path}.{nameof(HeatmapCell.Label)}"),
                     CellStyle = cellStyle,
                     HeaderStyle = headerStyle,
