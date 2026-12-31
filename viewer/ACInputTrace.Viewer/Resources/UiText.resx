@@ -28,7 +28,7 @@
     <value>All lines</value>
   </data>
   <data name="AnalysisDisclaimer" xml:space="preserve">
-    <value>Offline analysis · ordinal curvature candidates, not verified apexes or official corner numbering · * lap not verified valid and complete</value>
+    <value>Offline analysis · curvature candidates (simulator names when available), not verified apexes or official turn numbers · * lap not verified valid and complete</value>
   </data>
   <data name="ApproachTimeDifference" xml:space="preserve">
     <value>Entry → curvature peak</value>
@@ -71,6 +71,12 @@
   </data>
   <data name="CornerHeatmap" xml:space="preserve">
     <value>Corner heatmap</value>
+  </data>
+  <data name="NamedCandidateFormat" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="NamedCandidateDescription" xml:space="preserve">
+    <value>{0} · curvature candidate {1}</value>
   </data>
   <data name="CornerNumberFormat" xml:space="preserve">
     <value>T{0}</value>
@@ -157,7 +163,7 @@
     <value>{0} · L{1}: {2:F3} s · reference L{3}</value>
   </data>
   <data name="HeatmapExplanation" xml:space="preserve">
-    <value>Time lost (seconds) against the fastest valid lap for each corner. Select a cell to replay it against its reference.</value>
+    <value>Time lost (seconds) against the fastest valid lap for each curvature candidate. Names identify simulator sections; timing still uses candidate gates. Select a cell to replay it against its reference.</value>
   </data>
   <data name="HeatmapLegend" xml:space="preserve">
     <value>Green ≤ {0:F2}s  ·  Olive &lt; {1:F2}s  ·  Amber &lt; {2:F2}s  ·  Red ≥ {2:F2}s  ·  Gray: unverified / missing</value>

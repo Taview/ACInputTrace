@@ -7,7 +7,7 @@ namespace ACInputTrace.Viewer.Presentation;
 public sealed record CornerReview(TelemetryLap Lap, TrackSection Section, TelemetryLap? Reference);
 public sealed record HeatmapCell(string Label, HeatmapLossBand LossBand, string Description, CornerReview? Review);
 public sealed record HeatmapRow(string Lap, string LapTime, IReadOnlyList<HeatmapCell> Cells);
-public sealed record HeatmapColumn(string Name, string Description);
+public sealed record HeatmapColumn(string Name, string Description, bool IsNamed);
 public sealed record CornerHeatmap(IReadOnlyList<HeatmapColumn> Columns, IReadOnlyList<HeatmapRow> Rows);
 public sealed record CornerPriority(string Title, string TypicalLoss, string SelectedLoss, string Details, CornerReview? Review)
 {
@@ -17,10 +17,12 @@ public sealed record CornerPriority(string Title, string TypicalLoss, string Sel
 public sealed class SessionOverviewDisplay
 {
     private readonly SessionAnalysis analysis;
+    private readonly SectionDisplay labels;
 
-    public SessionOverviewDisplay(SessionAnalysis analysis)
+    public SessionOverviewDisplay(SessionAnalysis analysis, SectionDisplay labels)
     {
         this.analysis = analysis;
+        this.labels = labels;
         var session = analysis.Session;
         Summary =
         [
@@ -30,10 +32,14 @@ public sealed class SessionOverviewDisplay
             new(UiText.ValidLapSpread, analysis.LapSpreadSeconds is { } spread ? $"{spread:F3} s" : UiText.NotAvailable)
         ];
 
-        var columns = analysis.Corners.Select(corner => new HeatmapColumn(SectionDisplay.Name(corner.Section),
-            corner.FastestLap is { } reference
-                ? string.Format(UiText.ReferenceColumn, SectionDisplay.Name(corner.Section), reference.Number, corner.FastestMetrics!.DurationSeconds, corner.ValidMeasurements)
-                : string.Format(UiText.MissingReferenceColumn, SectionDisplay.Name(corner.Section)))).ToArray();
+        var columns = analysis.Corners.Select(corner =>
+        {
+            var label = labels.For(corner.Section);
+            var description = corner.FastestLap is { } reference
+                ? string.Format(UiText.ReferenceColumn, label.Description, reference.Number, corner.FastestMetrics!.DurationSeconds, corner.ValidMeasurements)
+                : string.Format(UiText.MissingReferenceColumn, label.Description);
+            return new HeatmapColumn(label.Name, description, label.IsNamed);
+        }).ToArray();
         var rows = session.Laps.OrderBy(lap => lap.Number).Select(lap => new HeatmapRow(
             new LapChoice(lap).ShortLabel + (ReferenceEquals(lap, session.BestLap) ? UiText.BestSuffix : ""),
             FormatLapTime(lap.Result.IsComplete ? lap.Result.Time.TotalSeconds : null),
@@ -65,20 +71,20 @@ public sealed class SessionOverviewDisplay
         var review = metrics is null ? null : new CornerReview(lap, corner.Section, corner.FastestLap);
         var description = metrics is null ? UiText.MissingSectionGates :
             corner.FastestLap is null ? UiText.NoVerifiedReference :
-            string.Format(UiText.HeatmapCellDetails, SectionDisplay.Name(corner.Section), lap.Number, metrics.DurationSeconds, corner.FastestLap.Number);
+            string.Format(UiText.HeatmapCellDetails, labels.For(corner.Section).Description, lap.Number, metrics.DurationSeconds, corner.FastestLap.Number);
         if (!lap.Result.IsReferenceEligible) description += UiText.UnverifiedLapSuffix;
         return new(comparison is null ? UiText.NotAvailable : Signed(comparison.LossSeconds),
             CornerHeatmapScale.ForLoss(comparison?.LossSeconds, lap.Result.IsReferenceEligible), description, review);
     }
 
-    private static CornerPriority CreatePriority(CornerSummary corner, CornerComparison? comparison, TelemetryLap? lap)
+    private CornerPriority CreatePriority(CornerSummary corner, CornerComparison? comparison, TelemetryLap? lap)
     {
         var details = lap?.Result.IsReferenceEligible != true ? UiText.SelectValidLap :
             comparison is null ? UiText.MissingSelectedMeasurement :
             string.Format(UiText.PhaseComparison, Signed(comparison.ApproachLossSeconds), Signed(comparison.DepartureLossSeconds)) +
             string.Format(UiText.SpeedBrakeComparison, Signed(comparison.MinimumSpeedDifferenceKph, "0.0"), Signed(comparison.ExitSpeedDifferenceKph, "0.0"), Signed(comparison.BrakeAtPeakDifferencePercentagePoints, "0.0"));
         var review = lap is not null && comparison is not null ? new CornerReview(lap, corner.Section, corner.FastestLap) : null;
-        return new(string.Format(UiText.CornerReference, SectionDisplay.Name(corner.Section), corner.FastestLap!.Number),
+        return new(string.Format(UiText.CornerReference, labels.For(corner.Section).Name, corner.FastestLap!.Number),
             string.Format(UiText.MedianLoss, corner.MedianLossSeconds),
             comparison is null ? UiText.SelectedUnavailable : string.Format(UiText.SelectedLoss, Signed(comparison.LossSeconds)),
             details, review);

@@ -57,11 +57,13 @@ public sealed class CornerHeatmapGrid : DataGrid
                 headerStyle.Setters.Add(new Setter(ToolTipProperty, column.Description));
                 Columns.Add(new DataGridTextColumn
                 {
-                    Header = column.Name,
+                    Header = column.IsNamed
+                        ? new TextBlock { Text = column.Name, TextWrapping = TextWrapping.Wrap, MaxWidth = 128 }
+                        : column.Name,
                     Binding = new Binding($"{path}.{nameof(HeatmapCell.Label)}"),
                     CellStyle = cellStyle,
                     HeaderStyle = headerStyle,
-                    Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+                    Width = column.IsNamed ? new DataGridLength(140) : new DataGridLength(1, DataGridLengthUnitType.Star),
                     MinWidth = 66
                 });
             }

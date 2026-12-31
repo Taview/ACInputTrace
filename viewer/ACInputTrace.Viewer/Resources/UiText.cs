@@ -30,6 +30,8 @@ public static class UiText
     public static string BuildVersionWithoutRevisionFormat => Get(nameof(BuildVersionWithoutRevisionFormat));
     public static string CornerAnalysis => Get(nameof(CornerAnalysis));
     public static string CornerHeatmap => Get(nameof(CornerHeatmap));
+    public static string NamedCandidateFormat => Get(nameof(NamedCandidateFormat));
+    public static string NamedCandidateDescription => Get(nameof(NamedCandidateDescription));
     public static string CornerNumberFormat => Get(nameof(CornerNumberFormat));
     public static string CornerReference => Get(nameof(CornerReference));
     public static string CurvaturePeak => Get(nameof(CurvaturePeak));

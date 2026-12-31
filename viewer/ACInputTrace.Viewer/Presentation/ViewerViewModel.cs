@@ -65,6 +65,9 @@ public sealed class ViewerViewModel : ObservableObject
     public IReadOnlyList<LapChoice> LapChoices { get; private set; } = [];
     public IReadOnlyList<GhostChoice> GhostChoices { get; private set; } = [];
     public IReadOnlyList<TrackSection> Sections { get; private set; } = [];
+    public SectionDisplay SectionLabels { get; private set; } = SectionDisplay.Empty;
+    public IReadOnlyList<SectionChoice> SectionChoices => SectionLabels.Choices;
+    public SectionChoice SelectedSectionLabel => SectionLabels.For(section);
     public SessionOverviewDisplay? Overview { get; private set; }
     public IReadOnlyList<CornerPriority> CornerPriorities { get; private set; } = [];
     public string HeatmapLegend => CornerHeatmapScale.Legend;
@@ -100,7 +103,8 @@ public sealed class ViewerViewModel : ObservableObject
             changingSession = true;
             session = value;
             sessionAnalysis = sessionAnalyses.GetValueOrDefault(value);
-            Overview = sessionAnalysis is { } report ? new(report) : null;
+            SectionLabels = new(value.Sections, sessionAnalysis?.SectionPeakGroups);
+            Overview = sessionAnalysis is { } report ? new(report, SectionLabels) : null;
             LapChoices = value.Laps.OrderBy(lap => lap.Number).Select(lap => new LapChoice(lap)).ToArray();
             ghostCandidates = ghostSelector.FindCandidates(value, Sessions);
             GhostChoices = ghostCandidates
@@ -124,9 +128,12 @@ public sealed class ViewerViewModel : ObservableObject
             OnPropertyChanged(nameof(LapChoices));
             OnPropertyChanged(nameof(GhostChoices));
             OnPropertyChanged(nameof(Sections));
+            OnPropertyChanged(nameof(SectionLabels));
+            OnPropertyChanged(nameof(SectionChoices));
             OnPropertyChanged(nameof(SelectedLap));
             OnPropertyChanged(nameof(SelectedGhost));
             OnPropertyChanged(nameof(SelectedSection));
+            OnPropertyChanged(nameof(SelectedSectionLabel));
             OnPropertyChanged(nameof(SessionSummary));
             OnPropertyChanged(nameof(Overview));
             changingSession = false;
@@ -169,6 +176,7 @@ public sealed class ViewerViewModel : ObservableObject
             if (changingSession || value is null || value == section) return;
             section = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(SelectedSectionLabel));
             RebuildTimeline(section.EntryProgress);
         }
     }
@@ -201,6 +209,7 @@ public sealed class ViewerViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedLap));
         OnPropertyChanged(nameof(SelectedGhost));
         OnPropertyChanged(nameof(SelectedSection));
+        OnPropertyChanged(nameof(SelectedSectionLabel));
         UpdateOverviewSelection();
         RebuildTimeline(section.EntryProgress);
         WorkspaceTabIndex = ReplayWorkspaceTabIndex;

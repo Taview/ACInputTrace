@@ -7,9 +7,6 @@
         xmlns:views="clr-namespace:ACInputTrace.Viewer.Views"
         Title="{x:Static resources:UiText.ACInputTraceTelemetryViewer}" Width="1450" Height="960" MinWidth="1000" MinHeight="700"
         WindowStartupLocation="CenterScreen" Style="{StaticResource {x:Type Window}}">
-    <Window.Resources>
-        <presentation:SectionNameConverter x:Key="SectionNameConverter"/>
-    </Window.Resources>
     <Grid Margin="14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -62,11 +59,11 @@
                 </DockPanel>
                 <DockPanel Margin="0,2">
                     <TextBlock DockPanel.Dock="Left" Text="{x:Static resources:UiText.Section}" Margin="4,0,8,0" VerticalAlignment="Center"/>
-                    <ListBox ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}"
+                    <ListBox ItemsSource="{Binding SectionChoices}" SelectedValuePath="Section" SelectedValue="{Binding SelectedSection, Mode=TwoWay}"
                              ItemContainerStyle="{StaticResource ChoiceItem}"
                              Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
-                            <DataTemplate><TextBlock Text="{Binding Converter={StaticResource SectionNameConverter}}"/></DataTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Name}" ToolTip="{Binding Description}"/></DataTemplate>
                         </ListBox.ItemTemplate>
                         <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
                     </ListBox>
@@ -100,7 +97,7 @@
                         <Border Grid.Row="0" Style="{StaticResource Panel}">
                             <DockPanel>
                                 <WrapPanel DockPanel.Dock="Top" Margin="10,8">
-                                    <TextBlock Text="{Binding SelectedSection, Converter={StaticResource SectionNameConverter}}" FontWeight="SemiBold" MinWidth="90" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding SelectedSectionLabel.Name}" ToolTip="{Binding SelectedSectionLabel.Description}" FontWeight="SemiBold" MinWidth="90" VerticalAlignment="Center"/>
                                     <TextBlock Text="{x:Static resources:UiText.Zoom}" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
                                     <Slider Minimum="{x:Static render:TrackMap.MinimumZoom}" Maximum="{x:Static render:TrackMap.MaximumZoom}"
                                             Value="{Binding Replay.MapZoom, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="105" Margin="6,0" VerticalAlignment="Center"/>
@@ -131,6 +128,7 @@
                                 </WrapPanel>
                                 <Grid>
                                     <render:TrackMap x:Name="Map" Timeline="{Binding Replay.Timeline}" Frame="{Binding Replay.Frame}"
+                                                     SectionLabels="{Binding SectionLabels}"
                                                      Zoom="{Binding Replay.MapZoom, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                      RotationDegrees="{Binding Replay.MapRotationDegrees}"
                                                      Follow="{Binding Replay.FollowCar, Mode=TwoWay}"

@@ -26,12 +26,15 @@ public sealed class TrackMap : LayeredDrawingSurface
     private Point lastPointer;
     private bool dragged;
     private readonly List<(PlanarVector Position, FormattedText Text)> mapLabels = new();
+    private readonly List<Rect> occupiedLabelBounds = new();
     private double scaleLegendMeters;
     private FormattedText? scaleLegendText;
     private double labelPixelsPerDip;
 
     public static readonly DependencyProperty TimelineProperty = DependencyProperty.Register(nameof(Timeline), typeof(ReplayTimeline),
         typeof(TrackMap), new PropertyMetadata(null, (owner, args) => ((TrackMap)owner).TimelineChanged((ReplayTimeline?)args.OldValue)));
+    public static readonly DependencyProperty SectionLabelsProperty = DependencyProperty.Register(nameof(SectionLabels), typeof(SectionDisplay),
+        typeof(TrackMap), new PropertyMetadata(SectionDisplay.Empty, (owner, _) => ((TrackMap)owner).LabelsChanged()));
     public static readonly DependencyProperty FrameProperty = DependencyProperty.Register(nameof(Frame), typeof(ReplayFrame?),
         typeof(TrackMap), new PropertyMetadata(null, (owner, _) => ((TrackMap)owner).RenderFrame()));
     public static readonly DependencyProperty ZoomProperty = DependencyProperty.Register(nameof(Zoom), typeof(double),
@@ -49,6 +52,7 @@ public sealed class TrackMap : LayeredDrawingSurface
         typeof(TrackMap), new PropertyMetadata(false, (owner, _) => ((TrackMap)owner).DrawScene()));
 
     public ReplayTimeline? Timeline { get => (ReplayTimeline?)GetValue(TimelineProperty); set => SetValue(TimelineProperty, value); }
+    public SectionDisplay SectionLabels { get => (SectionDisplay)GetValue(SectionLabelsProperty); set => SetValue(SectionLabelsProperty, value); }
     public ReplayFrame? Frame { get => (ReplayFrame?)GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public double Zoom { get => (double)GetValue(ZoomProperty); set => SetValue(ZoomProperty, value); }
     public double RotationDegrees { get => (double)GetValue(RotationDegreesProperty); set => SetValue(RotationDegreesProperty, value); }
@@ -95,6 +99,13 @@ public sealed class TrackMap : LayeredDrawingSurface
             Fit();
         else
             DrawScene();
+    }
+
+    private void LabelsChanged()
+    {
+        if (Timeline is not { } timeline) return;
+        RebuildLabels(timeline);
+        RenderFrame();
     }
 
     private void RotationChanged()
@@ -163,10 +174,13 @@ public sealed class TrackMap : LayeredDrawingSurface
 
         // Labels are screen-space; world geometry and text layout are retained.
         if (labelPixelsPerDip != PixelsPerDip) RebuildLabels(timeline);
+        occupiedLabelBounds.Clear();
         foreach (var label in mapLabels)
         {
             var point = camera.Project(label.Position);
-            if (point.X >= 0 && point.X < ActualWidth - 25 && point.Y >= 0 && point.Y < ActualHeight - 18)
+            if (timeline.Section.Number == 0)
+                DrawCircuitLabel(context, point, label.Text);
+            else if (point.X >= 0 && point.X < ActualWidth - 25 && point.Y >= 0 && point.Y < ActualHeight - 18)
                 context.DrawText(label.Text, point + new Vector(7, -14));
         }
         if (scaleLegendText is not null)
@@ -174,6 +188,45 @@ public sealed class TrackMap : LayeredDrawingSurface
             var origin = new Point(14, ActualHeight - 15);
             context.DrawLine(RenderPalette.CursorPen, origin, origin + new Vector(scaleLegendMeters * camera.Scale, 0));
             context.DrawText(scaleLegendText, origin + new Vector(0, -17));
+        }
+    }
+
+    // Place long section names beside their peaks without overlapping other labels.
+    // The reusable bounds list avoids allocating a layout object on every playback frame.
+    private void DrawCircuitLabel(DrawingContext context, Point anchor, FormattedText text)
+    {
+        if (!new Rect(RenderSize).Contains(anchor)) return;
+        const double gap = 7;
+        var width = text.Width;
+        var height = text.Height;
+        for (var position = 0; position < 8; position++)
+        {
+            var offset = position switch
+            {
+                0 => new Vector(gap, -height),
+                1 => new Vector(-width - gap, -height),
+                2 => new Vector(gap, gap),
+                3 => new Vector(-width - gap, gap),
+                4 => new Vector(-width / 2, -height - gap),
+                5 => new Vector(-width / 2, gap),
+                6 => new Vector(gap * 2, -height * 2),
+                _ => new Vector(-width - gap * 2, height)
+            };
+            var origin = anchor + offset;
+            var bounds = new Rect(origin, new Size(width, height));
+            if (!new Rect(RenderSize).Contains(bounds)) continue;
+            bounds.Inflate(2, 1);
+            var overlaps = false;
+            foreach (var occupied in occupiedLabelBounds)
+            {
+                if (!occupied.IntersectsWith(bounds)) continue;
+                overlaps = true;
+                break;
+            }
+            if (overlaps) continue;
+            occupiedLabelBounds.Add(bounds);
+            context.DrawText(text, origin);
+            return;
         }
     }
 
@@ -187,7 +240,7 @@ public sealed class TrackMap : LayeredDrawingSurface
             mapLabels.Add((track.Points[0].Center, RenderPalette.FormatText(UiText.StartFinish, labelPixelsPerDip)));
             foreach (var candidate in timeline.Session.Sections)
                 if (candidate.CurvaturePeakProgress is { } progress)
-                    mapLabels.Add((track.AtProgress(progress).Center, RenderPalette.FormatText(SectionDisplay.Name(candidate), labelPixelsPerDip)));
+                    mapLabels.Add((track.AtProgress(progress).Center, RenderPalette.FormatText(SectionLabels.For(candidate).Name, labelPixelsPerDip)));
         }
         else
         {

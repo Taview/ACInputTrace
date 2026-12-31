@@ -8,5 +8,9 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.1" PrivateAssets="all" />
     <ProjectReference Include="../ACInputTrace.Core/ACInputTrace.Core.csproj" />
+    <Compile Include="../ACInputTrace.Viewer/Presentation/SectionDisplay.cs" Link="Presentation/SectionDisplay.cs" />
+    <Compile Include="../ACInputTrace.Viewer/Resources/UiText.cs" Link="Resources/UiText.cs" />
+    <EmbeddedResource Include="../ACInputTrace.Viewer/Resources/UiText.resx" Link="Resources/UiText.resx"
+                      LogicalName="ACInputTrace.Viewer.Resources.UiText.resources" />
   </ItemGroup>
 </Project>
