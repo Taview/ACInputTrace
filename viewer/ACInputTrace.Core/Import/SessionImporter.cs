@@ -20,7 +20,8 @@ public sealed partial class SessionImporter(AnalysisOptions options)
     public ImportResult LoadFolder(string folder, CancellationToken cancellationToken = default)
     {
         var files = Directory.EnumerateFiles(folder, "*.csv").Order(StringComparer.OrdinalIgnoreCase).ToArray();
-        var byName = files.ToDictionary(path => Path.GetFileName(path)!, StringComparer.OrdinalIgnoreCase);
+        var byName = files.Concat(Directory.EnumerateFiles(folder, "*_track_sections.ini"))
+            .ToDictionary(path => Path.GetFileName(path)!, StringComparer.OrdinalIgnoreCase);
         var groups = files.Select(path => (Path: path, Match: LapFilePattern().Match(Path.GetFileName(path))))
             .Where(item => item.Match.Success)
             .GroupBy(item => $"{item.Match.Groups["prefix"].Value}_s{item.Match.Groups["session"].Value}",
@@ -93,7 +94,23 @@ public sealed partial class SessionImporter(AnalysisOptions options)
 
                 if (laps.Count == 0) continue;
                 var sections = new CornerDetector(options).Detect(track);
-                sessions.Add(new(identity, track, geometrySource, Array.AsReadOnly(laps.OrderBy(lap => lap.Number).ToArray()), sections));
+                TrackSectionMap? simulatorSections = null;
+                var sectionsPath = byName.GetValueOrDefault(group.Key + "_track_sections.ini");
+                if (sectionsPath is not null)
+                {
+                    try
+                    {
+                        simulatorSections = SectionFileReader.Read(sectionsPath, cancellationToken);
+                    }
+                    catch (Exception exception) when (IsInputError(exception))
+                    {
+                        issues.Add(new(Path.GetFileName(sectionsPath), exception.Message));
+                    }
+                }
+                sessions.Add(new(identity, track, geometrySource, Array.AsReadOnly(laps.OrderBy(lap => lap.Number).ToArray()), sections)
+                {
+                    SimulatorSections = simulatorSections
+                });
             }
             catch (Exception exception) when (IsInputError(exception))
             {

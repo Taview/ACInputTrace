@@ -16,6 +16,9 @@ public sealed record RecordingSession(
     IReadOnlyList<TelemetryLap> Laps,
     IReadOnlyList<TrackSection> Sections)
 {
+    /// <summary>Optional session-matched simulator metadata, independent of computed curvature candidates.</summary>
+    public TrackSectionMap? SimulatorSections { get; init; }
+
     public TelemetryLap? BestLap => Laps.Where(lap => lap.Result.IsReferenceEligible)
         .MinBy(lap => lap.Result.Time);
 }

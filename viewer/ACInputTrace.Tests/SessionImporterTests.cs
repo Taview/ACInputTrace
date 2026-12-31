@@ -122,6 +122,74 @@ public sealed class SessionImporterTests : IDisposable
         Assert.Single(result.Issues);
     }
 
+    [Fact]
+    public void ImportsOnlyExactSessionSectionSidecarAndKeepsExistingCurvatureCandidates()
+    {
+        var otherId = Prefix + "_s1";
+        WriteGeometry(SessionId);
+        WriteGeometry(otherId);
+        WriteLap(SessionId, 1);
+        WriteLap(otherId, 1);
+        var importer = new SessionImporter(Options);
+        var before = importer.LoadFolder(folder).Sessions.Single(session => session.Identity.Id == SessionId);
+        Assert.Null(before.SimulatorSections);
+
+        File.WriteAllText(Path.Combine(folder, SessionId + "_track_sections.ini"),
+            """
+            ; A normal INI file
+            [SECTION_12]
+            IN=0.90
+            OUT=1
+            TEXT=Main straight
+            [section_5]
+            in=0
+            out=0.10
+            text=Main straight
+            [SECTION_9]
+            IN=0.30
+            OUT=0.70
+            TEXT=Courbe = Étoile
+            EXTRA=ignored
+            """.Replace("\n", "\r\n"), new System.Text.UTF8Encoding(true));
+        // A similarly named but unrelated sidecar is never associated.
+        File.WriteAllText(Path.Combine(folder, "other_s1_track_sections.ini"), "not an INI");
+
+        var imported = importer.LoadFolder(folder);
+
+        Assert.Empty(imported.Issues);
+        var matched = imported.Sessions.Single(session => session.Identity.Id == SessionId);
+        var map = Assert.IsType<TrackSectionMap>(matched.SimulatorSections);
+        Assert.Equal(new[] { 12, 5, 9 }, map.Definitions.Select(definition => definition.SourceIndex).ToArray());
+        Assert.Equal("Courbe = Étoile", map.AtProgress(.4).Name);
+        Assert.True(map.AtProgress(0).WrapsStartFinish);
+        Assert.Equal(.6, map.NamedCoverage, 10);
+        Assert.Equal(before.Sections.ToArray(), matched.Sections.ToArray());
+        Assert.Null(imported.Sessions.Single(session => session.Identity.Id == otherId).SimulatorSections);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("[SECTION_0]\nIN=.1\nOUT=.2")]
+    [InlineData("[SECTION_0]\nIN=NaN\nOUT=.2\nTEXT=Bad")]
+    [InlineData("[SECTION_0]\nIN=.1\nIN=.2\nOUT=.3\nTEXT=Duplicate")]
+    [InlineData("[SECTION_0]\nIN=.1\nOUT=.5\nTEXT=One\n[SECTION_1]\nIN=.4\nOUT=.8\nTEXT=Two")]
+    [InlineData("[SECTION_0]\nIN=0,1\nOUT=.5\nTEXT=Wrong culture")]
+    [InlineData("[SECTION_]\nIN=.1\nOUT=.5\nTEXT=Bad identifier")]
+    public void MalformedSectionSidecarDoesNotDiscardSessionOrLaps(string contents)
+    {
+        WriteGeometry(SessionId);
+        WriteLap(SessionId, 1);
+        var filename = SessionId + "_track_sections.ini";
+        File.WriteAllText(Path.Combine(folder, filename), contents);
+
+        var imported = new SessionImporter(Options).LoadFolder(folder);
+
+        var session = Assert.Single(imported.Sessions);
+        Assert.Single(session.Laps);
+        Assert.Null(session.SimulatorSections);
+        Assert.Equal(filename, Assert.Single(imported.Issues).FileName);
+    }
+
     private void WriteGeometry(string sessionId)
     {
         using var writer = new StreamWriter(Path.Combine(folder, sessionId + "_track_geometry.csv"));

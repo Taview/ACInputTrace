@@ -83,7 +83,7 @@ On the first active recording update of each session, the recorder copies the si
 
 The file is copied byte for byte, including section names, normalized IN/OUT values, ordering and any gaps or overlaps. A named layout never falls back to the default layout's file. Missing metadata, unavailable layout information and I/O errors are logged without interrupting recording; the recorder attempts the export once per session and does not publish an incomplete copy. Existing sidecars are preserved. No additional per-frame values are recorded, and retention does not remove these files.
 
-This captures simulator-supplied metadata only. Names and boundaries are not verified against official turn numbering; neither viewer imports or interprets this sidecar yet. Its alignment with the recorded spline will be validated separately before using it for analysis.
+This captures simulator-supplied metadata only. Names and boundaries are not verified against official turn numbering. The native viewer's Core imports the exact session-matched sidecar (optional for legacy recordings) separately from the computed curvature candidates. It preserves original section definitions and builds a complete partition of normalized spline progress: unnamed gaps, explicitly wrapping ranges, and matching adjacent fragments across start/finish. Overlapping ranges or malformed section files produce an import issue and do not discard otherwise valid recordings. The existing heatmap, replay, curvature detection and comparison logic are unchanged; the HTML viewer does not import the INI.
 
 ## CSV format
 

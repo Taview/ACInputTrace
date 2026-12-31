@@ -2,7 +2,7 @@ name: WPF viewer build and tests
 
 on:
   push:
-    branches: [main, feature/track-geometry, "refactor/**"]
+    branches: [main, sections, feature/track-geometry, "refactor/**"]
     paths:
       - 'viewer/**'
       - '.github/workflows/viewer-build.yml'
