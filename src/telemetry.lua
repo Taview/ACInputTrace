@@ -1,6 +1,7 @@
 
 local telemetry = {}
 local settings = require("settings")
+local trackSections = require("track_sections")
 local wasRecording = settings.recording()
 local waitingForLap = false
 
@@ -197,6 +198,13 @@ function telemetry.updateLapState(car)
         metadataWritten = true
         local ok, err = pcall(saveSessionMetadata)
         if not ok then ac.log("Session metadata export failed: " .. tostring(err)) end
+        local sectionsPath = string.format("%s_s%d_track_sections.ini", prefix, sessionIndex)
+        local exported, message = pcall(trackSections.export, sectionsPath)
+        if exported then
+            ac.log(message)
+        else
+            ac.log("Track sections export failed: " .. tostring(message))
+        end
     end
 end
 

@@ -1,4 +1,5 @@
 -- Run from the repository root with Lua.
+package.path = "src/?.lua;" .. package.path
 local header, body, metadataHeader, metadataRow, metadataCount = nil,nil,nil,nil,0
 local mockSettings = {recording = function() return true end, retention = function() return 0 end}
 package.loaded.settings = mockSettings

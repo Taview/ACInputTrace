@@ -17,6 +17,7 @@ ACInputTrace/
     ACInputTrace.lua
     telemetry.lua
     track_geometry.lua
+    track_sections.lua
     settings.lua
     telemetry_viewer.html
     session_replay.html
@@ -35,7 +36,7 @@ Close Assetto Corsa before installing or updating. Clone or download this reposi
 install.cmd "E:\SteamApp\steamapps\common\assettocorsa"
 ```
 
-Without an argument the script prompts for the installation directory. Press Enter to use `E:\SteamApp\steamapps\common\assettocorsa` (the current script default; enter your own path if different). The script checks for `acs.exe` and copies and verifies the eight application files to `apps/lua/ACInputTrace/`. Run it again to update. The installer creates `telemetry/` and retains existing recordings.
+Without an argument the script prompts for the installation directory. Press Enter to use `E:\SteamApp\steamapps\common\assettocorsa` (the current script default; enter your own path if different). The script checks for `acs.exe` and copies and verifies the nine application files to `apps/lua/ACInputTrace/`. Run it again to update. The installer creates `telemetry/` and retains existing recordings.
 
 ## Usage
 
@@ -73,6 +74,17 @@ This is an experimental AI driving corridor, **not verified legal track limits o
 
 Automatic collection is limited to 64 spline samples per app update, outside the 60 Hz telemetry sampling gate, then publishes a completed CSV in one write. Disabling recording or changing session discards unfinished collection. Manual export is independent of lap completion and available with recording disabled. Errors are logged without interrupting the recorder. Automatic failures are not retried until the session identifier changes.
 
+## Automatic track section metadata export
+
+On the first active recording update of each session, the recorder copies the simulator's existing `sections.ini` to `<prefix>_s<session>_track_sections.ini` alongside the session descriptor. It uses the current track ID and layout to locate the source:
+
+- Named layout: `content/tracks/<track>/<layout>/data/sections.ini`
+- Default layout: `content/tracks/<track>/data/sections.ini`
+
+The file is copied byte for byte, including section names, normalized IN/OUT values, ordering and any gaps or overlaps. A named layout never falls back to the default layout's file. Missing metadata, unavailable layout information and I/O errors are logged without interrupting recording; the recorder attempts the export once per session and does not publish an incomplete copy. Existing sidecars are preserved. No additional per-frame values are recorded, and retention does not remove these files.
+
+This captures simulator-supplied metadata only. Names and boundaries are not verified against official turn numbering; neither viewer imports or interprets this sidecar yet. Its alignment with the recorded spline will be validated separately before using it for analysis.
+
 ## CSV format
 
 | Field | Meaning |
@@ -101,12 +113,12 @@ Close Assetto Corsa and run:
 uninstall.cmd "E:\SteamApp\steamapps\common\assettocorsa"
 ```
 
-Only the eight known application files are removed. The telemetry directory, CSV files and other files are preserved. The application directory remains in place.
+Only the nine known application files are removed. The telemetry directory, CSV files and other files are preserved. The application directory remains in place.
 
 
 ## Native WPF telemetry viewer (development)
 
-The existing Lua recorder and HTML viewer remain unchanged. The new Windows desktop viewer uses .NET 10, requires the .NET 10 Windows Desktop Runtime and has a separate solution at `viewer/ACInputTrace.slnx`.
+The Lua recorder and HTML viewer remain separate from the desktop viewer. The Windows desktop viewer uses .NET 10, requires the .NET 10 Windows Desktop Runtime and has a separate solution at `viewer/ACInputTrace.slnx`.
 
 Open the **repository root** in VS Code (not only the `viewer` directory). Install the recommended Microsoft C# extension if prompted.
 
