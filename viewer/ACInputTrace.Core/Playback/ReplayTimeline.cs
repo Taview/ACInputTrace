@@ -63,9 +63,7 @@ public sealed class ReplayTimeline
             else
             {
                 SectionComparison = SectionTimeComparison.Create(selectedTraversal, ghostTraversal, section);
-                if (selectedTraversal is not null && ghostTraversal is not null)
-                    TotalDeltaSeconds = (selectedTraversal.EndSeconds - selectedTraversal.StartSeconds) -
-                        (ghostTraversal.EndSeconds - ghostTraversal.StartSeconds);
+                TotalDeltaSeconds = SectionComparison?.TotalDeltaSeconds;
             }
         }
 
@@ -107,17 +105,11 @@ public sealed class ReplayTimeline
             }
         }
 
-        double? delta = null;
-        if (GhostLap is { Result.IsComplete: true } comparison && SelectedLap.Result.IsComplete &&
-            TryAtProgress(SelectedLap, selectedTraversal, selected.Progress, out var selectedAtDistance) &&
-            TryAtProgress(comparison, ghostTraversal, selected.Progress, out var ghostAtDistance))
-        {
-            // For a wrapping section use the entry lap clock extended into its actual successor.
-            delta = Section.WrapsStartFinish
-                ? selectedAtDistance.TimeSeconds + SelectedLap.Samples[0].LapTimeSeconds -
-                    ghostAtDistance.TimeSeconds - comparison.Samples[0].LapTimeSeconds
-                : selectedAtDistance.LapTimeSeconds - ghostAtDistance.LapTimeSeconds;
-        }
+        double? delta = SectionComparison?.DeltaAtProgress(selected.Progress);
+        if (Section.Number == 0 && GhostLap is { Result.IsComplete: true } comparison && SelectedLap.Result.IsComplete &&
+            SelectedLap.TryAtProgress(selected.Progress, out var selectedAtDistance) &&
+            comparison.TryAtProgress(selected.Progress, out var ghostAtDistance))
+            delta = selectedAtDistance.LapTimeSeconds - ghostAtDistance.LapTimeSeconds;
 
         return new(selected, ghost, selectedTraversal?.AnalyzeMotion(motion, selected) ?? motion.Analyze(SelectedLap, selected),
             ghost is { } sample && GhostLap is { } lap

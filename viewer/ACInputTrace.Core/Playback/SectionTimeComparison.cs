@@ -8,10 +8,28 @@ public readonly record struct DistanceDeltaPoint(double Progress, double DeltaSe
 /// <summary>Time gained or lost from the same section entry, independent of lap clock offsets.</summary>
 public sealed class SectionTimeComparison
 {
-    private SectionTimeComparison(IReadOnlyList<DistanceDeltaPoint> points) => Points = points;
+    private readonly SectionTraversal selected;
+    private readonly SectionTraversal reference;
+
+    private SectionTimeComparison(SectionTraversal selected, SectionTraversal reference, IReadOnlyList<DistanceDeltaPoint> points)
+    {
+        this.selected = selected;
+        this.reference = reference;
+        Points = points;
+    }
 
     public IReadOnlyList<DistanceDeltaPoint> Points { get; }
     public double TotalDeltaSeconds => Points[^1].DeltaSeconds;
+
+    public double? DeltaAtProgress(double progress) =>
+        selected.TryAtProgress(progress, out var selectedAtDistance) &&
+        reference.TryAtProgress(progress, out var referenceAtDistance)
+            ? ElapsedDelta(selected, reference, selectedAtDistance, referenceAtDistance)
+            : null;
+
+    private static double ElapsedDelta(SectionTraversal selected, SectionTraversal reference,
+        TelemetrySample selectedSample, TelemetrySample referenceSample) =>
+        (selectedSample.TimeSeconds - selected.StartSeconds) - (referenceSample.TimeSeconds - reference.StartSeconds);
 
     public static SectionTimeComparison? Create(TelemetryLap selected, TelemetryLap reference, TrackSection section) =>
         Create(SectionTraversal.Create(selected, section), SectionTraversal.Create(reference, section), section);
@@ -35,12 +53,11 @@ public sealed class SectionTimeComparison
                 previousReference is { } firstReference && !reference.IsContinuous(firstReference, referenceAtDistance))
                 return null;
 
-            points.Add(new(section.ProgressAtDistance(distance), (selectedAtDistance.TimeSeconds - selected.StartSeconds) -
-                (referenceAtDistance.TimeSeconds - reference.StartSeconds)));
+            points.Add(new(section.ProgressAtDistance(distance), ElapsedDelta(selected, reference, selectedAtDistance, referenceAtDistance)));
             previousSelected = selectedAtDistance;
             previousReference = referenceAtDistance;
         }
 
-        return new(points.AsReadOnly());
+        return new(selected, reference, points.AsReadOnly());
     }
 }

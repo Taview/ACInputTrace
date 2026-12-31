@@ -85,6 +85,7 @@ public sealed class ReplayViewModel : ObservableObject
     public ReplayFrame? Frame { get; private set; }
     public FrameReadout Readout { get; private set; } = FrameReadout.Empty;
     public string TotalDeltaLabel => Timeline?.Section.Number is > 0 ? UiText.SectionTotalVsGhost : UiText.LapTotalVsGhost;
+    public string CursorDeltaLabel => Timeline?.Section.Number is > 0 ? UiText.SectionDeltaAtCursor : UiText.DistanceAlignedDelta;
     public string TotalDeltaText => FrameReadout.FormatDelta(Timeline?.TotalDeltaSeconds);
     public bool TotalDeltaIsLoss => Timeline?.TotalDeltaSeconds > 0;
     public bool TotalDeltaIsGain => Timeline?.TotalDeltaSeconds < 0;
@@ -130,6 +131,7 @@ public sealed class ReplayViewModel : ObservableObject
             RestoreMapOrientation(session.Identity);
             OnPropertyChanged(nameof(Timeline));
             OnPropertyChanged(nameof(TotalDeltaLabel));
+            OnPropertyChanged(nameof(CursorDeltaLabel));
             OnPropertyChanged(nameof(TotalDeltaText));
             OnPropertyChanged(nameof(TotalDeltaIsLoss));
             OnPropertyChanged(nameof(TotalDeltaIsGain));

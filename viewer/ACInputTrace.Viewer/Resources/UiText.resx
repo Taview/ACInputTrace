@@ -452,6 +452,9 @@
   <data name="LapTotalVsGhost" xml:space="preserve">
     <value>Lap total vs ghost</value>
   </data>
+  <data name="SectionDeltaAtCursor" xml:space="preserve">
+    <value>Section delta at cursor</value>
+  </data>
   <data name="SectionDeltaTrace" xml:space="preserve">
     <value>Δ time (s)</value>
   </data>

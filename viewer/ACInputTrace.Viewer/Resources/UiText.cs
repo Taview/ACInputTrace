@@ -162,6 +162,7 @@ public static class UiText
     public static string MapOrientationSaved => Get(nameof(MapOrientationSaved));
     public static string SectionTotalVsGhost => Get(nameof(SectionTotalVsGhost));
     public static string LapTotalVsGhost => Get(nameof(LapTotalVsGhost));
+    public static string SectionDeltaAtCursor => Get(nameof(SectionDeltaAtCursor));
     public static string SectionDeltaTrace => Get(nameof(SectionDeltaTrace));
     public static string SectionDescription => Get(nameof(SectionDescription));
     public static string PeakNumberFormat => Get(nameof(PeakNumberFormat));

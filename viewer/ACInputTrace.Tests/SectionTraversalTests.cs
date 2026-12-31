@@ -56,7 +56,11 @@ public sealed class SectionTraversalTests
         var frame = timeline.FrameAt(headTime, GhostSynchronization.Distance);
         Assert.Equal(.05, frame.Selected.Progress, 8);
         Assert.Equal(.05, frame.Ghost!.Value.Progress, 8);
-        Assert.Equal(.1, timeline.FrameAt(timeline.EndSeconds, GhostSynchronization.Distance).Selected.Progress, 8);
+        Assert.Equal(.3, frame.DeltaSeconds!.Value, 8);
+        Assert.Equal(0, timeline.FrameAt(timeline.StartSeconds, GhostSynchronization.Distance).DeltaSeconds!.Value, 8);
+        var exit = timeline.FrameAt(timeline.EndSeconds, GhostSynchronization.Distance);
+        Assert.Equal(.1, exit.Selected.Progress, 8);
+        Assert.Equal(.4, exit.DeltaSeconds!.Value, 8);
         Assert.Null(analyzer.Measure(referenceNext, section, session));
     }
 
