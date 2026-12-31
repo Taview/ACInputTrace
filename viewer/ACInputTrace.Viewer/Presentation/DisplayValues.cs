@@ -27,7 +27,8 @@ public sealed record SectionRow(TelemetryLap Recording, SectionMetrics? Measurem
     public double? BrakeAtMarkerPercent => Measurement?.BrakeAtPeakPercent;
     public double? ThrottlePickupMeters => Measurement?.ThrottlePickupProgress * TrackLengthMeters;
 
-    public string Lap => new LapChoice(Recording).ShortLabel;
+    public string Lap => Measurement is { IsReferenceEligible: false } && Recording.Result.IsReferenceEligible
+        ? new LapChoice(Recording).ShortLabel + "*" : new LapChoice(Recording).ShortLabel;
     public string Time => Format(DurationSeconds, "F3");
     public string Delta => Format(DeltaSeconds, "+0.000;-0.000;0.000");
     public string Entry => Format(EntrySpeedKph, "F1");
@@ -39,6 +40,20 @@ public sealed record SectionRow(TelemetryLap Recording, SectionMetrics? Measurem
     public string ThrottlePickup => Format(ThrottlePickupMeters, "F1");
 
     private static string Format(double? value, string format) => value?.ToString(format) ?? UiText.NotAvailable;
+}
+
+public sealed record PeakRow(SectionPeak Peak, double TrackLengthMeters, PeakPassage? Selected, PeakPassage? Ghost)
+{
+    public int Number => Peak.Number;
+    public string Label => string.Format(UiText.PeakNumberFormat, Number);
+    public double ProgressMeters => Peak.Progress * TrackLengthMeters;
+    public double? SelectedSeconds => Selected?.ElapsedSeconds;
+    public double? GhostSeconds => Ghost?.ElapsedSeconds;
+    public double? DeltaSeconds => SelectedSeconds - GhostSeconds;
+    public double? SelectedSpeed => Selected?.SpeedKph;
+    public double? GhostSpeed => Ghost?.SpeedKph;
+    public double? SelectedBrake => Selected?.BrakePercent;
+    public double? GhostBrake => Ghost?.BrakePercent;
 }
 
 public sealed record FindingDisplay(string Title, string Value)

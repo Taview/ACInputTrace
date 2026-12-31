@@ -12,11 +12,14 @@ public sealed class CornerAnalysisViewModel(SectionAnalyzer analyzer) : Observab
     private SessionAnalysis? analysis;
     private TelemetryLap? selectedLap;
     private TelemetryLap? ghostLap;
+    private RecordingSession? ghostSession;
     private TrackSection section = TrackSection.FullCircuit;
     private bool includeInvalid = true;
 
     public IReadOnlyList<SectionRow> Rows { get; private set; } = [];
     public IReadOnlyList<FindingDisplay> Findings { get; private set; } = [];
+    public IReadOnlyList<PeakRow> Peaks { get; private set; } = [];
+    public bool HasPeaks => Peaks.Count > 0;
     public TelemetryLap? FastestLap => analysis?.Corners.FirstOrDefault(corner => corner.Section == section)?.FastestLap;
 
     public bool IncludeInvalid
@@ -28,12 +31,13 @@ public sealed class CornerAnalysisViewModel(SectionAnalyzer analyzer) : Observab
         }
     }
 
-    public void Update(SessionAnalysis? report, TelemetryLap? selected, TelemetryLap? ghost, TrackSection selectedSection)
+    public void Update(SessionAnalysis? report, TelemetryLap? selected, TelemetryLap? ghost, TrackSection selectedSection, RecordingSession? referenceSession = null)
     {
         if (!ReferenceEquals(report, analysis)) externalMeasurements.Clear();
         analysis = report;
         selectedLap = selected;
         ghostLap = ghost;
+        ghostSession = referenceSession;
         section = selectedSection;
         Refresh();
     }
@@ -45,7 +49,7 @@ public sealed class CornerAnalysisViewModel(SectionAnalyzer analyzer) : Observab
 
         var key = (lap, section);
         if (!externalMeasurements.TryGetValue(key, out var metrics))
-            externalMeasurements[key] = metrics = analyzer.Measure(lap, section);
+            externalMeasurements[key] = metrics = analyzer.Measure(lap, section, ghostSession);
         return metrics;
     }
 
@@ -55,6 +59,7 @@ public sealed class CornerAnalysisViewModel(SectionAnalyzer analyzer) : Observab
         {
             Rows = [];
             Findings = [];
+            Peaks = [];
         }
         else
         {
@@ -75,10 +80,15 @@ public sealed class CornerAnalysisViewModel(SectionAnalyzer analyzer) : Observab
             if (selected is not null && bestMetrics is not null)
                 findings.Add(new(UiText.SelectedVersusBest, $"{selected.DurationSeconds - bestMetrics.DurationSeconds:+0.000;-0.000;0.000} s"));
             if (selected is not null && ghost is not null)
-                findings.AddRange(analyzer.Compare(selected, ghost, session.Track.LengthMeters).Select(FindingDisplay.From));
+                findings.AddRange(analyzer.Compare(selected, ghost, session.Track.LengthMeters, section).Select(FindingDisplay.From));
             Findings = findings.AsReadOnly();
+            Peaks = section.Peaks.Select(peak => new PeakRow(peak, session.Track.LengthMeters,
+                selected?.Peaks.FirstOrDefault(passage => passage.Number == peak.Number),
+                ghost?.Peaks.FirstOrDefault(passage => passage.Number == peak.Number))).ToArray();
         }
         OnPropertyChanged(nameof(Rows));
         OnPropertyChanged(nameof(Findings));
+        OnPropertyChanged(nameof(Peaks));
+        OnPropertyChanged(nameof(HasPeaks));
     }
 }

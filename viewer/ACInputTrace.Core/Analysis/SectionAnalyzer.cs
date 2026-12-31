@@ -2,10 +2,16 @@ using ACInputTrace.Core.Model;
 
 namespace ACInputTrace.Core.Analysis;
 
+public sealed record PeakPassage(int Number, double Progress, double ElapsedSeconds, double SpeedKph, double BrakePercent);
+
 public sealed record SectionMetrics(
     double DurationSeconds, double EntrySpeedKph, double MinimumSpeedKph, double ExitSpeedKph,
-    double PeakBrakePercent, double BrakeAtPeakPercent, double? BrakeOnsetProgress, bool BrakingAtEntry,
-    double? ThrottlePickupProgress, double ApproachSeconds, double DepartureSeconds);
+    double PeakBrakePercent, double? BrakeAtPeakPercent, double? BrakeOnsetProgress, bool BrakingAtEntry,
+    double? ThrottlePickupProgress, double? ApproachSeconds, double? DepartureSeconds)
+{
+    public IReadOnlyList<PeakPassage> Peaks { get; init; } = [];
+    public bool IsReferenceEligible { get; init; }
+}
 
 public enum FindingKind { ApproachTimeDifference, DepartureTimeDifference, ExitSpeedDifference, BrakeOnsetDifference, BrakeAtPeakDifference }
 public enum FindingUnit { Seconds, KilometersPerHour, Meters, PercentagePoints }
@@ -15,45 +21,56 @@ public sealed record DiagnosticFinding(FindingKind Kind, double Difference, Find
 
 public sealed class SectionAnalyzer(AnalysisOptions options)
 {
-    public SectionMetrics? Measure(TelemetryLap lap, TrackSection section)
+    public SectionMetrics? Measure(TelemetryLap lap, TrackSection section, RecordingSession? session = null)
     {
-        if (section.CurvaturePeakProgress is not { } peak ||
-            lap.GetContinuousSectionSamples(section) is not { } rows ||
-            !lap.TryAtProgress(peak, out var marker))
+        if (section.Number == 0 || SectionTraversal.Create(lap, section, session) is not { } traversal)
             return null;
 
+        var rows = traversal.Samples;
         var entry = rows[0];
         var exit = rows[^1];
-        if (marker.TimeSeconds < entry.TimeSeconds || marker.TimeSeconds > exit.TimeSeconds)
-            return null;
+        var peaks = new List<PeakPassage>();
+        foreach (var peak in section.Peaks)
+            if (traversal.TryAtProgress(peak.Progress, out var sample))
+                peaks.Add(new(peak.Number, peak.Progress, sample.TimeSeconds - entry.TimeSeconds, sample.SpeedKph, sample.BrakePercent));
 
+        // Single-peak metrics have no unique meaning for a straight or a multi-peak section.
+        var marker = section.Peaks.Count == 1 && peaks.Count == 1 ? peaks[0] : null;
         var brakingAtEntry = entry.BrakePercent >= options.BrakeThresholdPercent;
         var brake = brakingAtEntry ? null : FirstSustained(rows, entry.TimeSeconds, sample => sample.BrakePercent >= options.BrakeThresholdPercent);
-        var throttle = FirstSustained(rows, marker.TimeSeconds, sample => sample.ThrottlePercent >= options.ThrottleThresholdPercent);
-        return new(exit.TimeSeconds - entry.TimeSeconds, entry.SpeedKph, rows.Min(sample => sample.SpeedKph),
-            exit.SpeedKph, rows.Max(sample => sample.BrakePercent), marker.BrakePercent, brake?.Progress,
-            brakingAtEntry, throttle?.Progress, marker.TimeSeconds - entry.TimeSeconds, exit.TimeSeconds - marker.TimeSeconds);
+        var throttle = marker is null ? null : FirstSustained(rows, entry.TimeSeconds + marker.ElapsedSeconds,
+            sample => sample.ThrottlePercent >= options.ThrottleThresholdPercent);
+        var duration = exit.TimeSeconds - entry.TimeSeconds;
+        return new(duration, entry.SpeedKph, rows.Min(sample => sample.SpeedKph),
+            exit.SpeedKph, rows.Max(sample => sample.BrakePercent), marker?.BrakePercent, brake?.Progress,
+            brakingAtEntry, throttle?.Progress, marker?.ElapsedSeconds, duration - marker?.ElapsedSeconds)
+        {
+            Peaks = peaks.AsReadOnly(),
+            IsReferenceEligible = traversal.IsReferenceEligible
+        };
     }
 
-    public IReadOnlyList<DiagnosticFinding> Compare(SectionMetrics selected, SectionMetrics reference, double lengthMeters)
+    public IReadOnlyList<DiagnosticFinding> Compare(SectionMetrics selected, SectionMetrics reference, double lengthMeters, TrackSection? section = null)
     {
-        var findings = new List<DiagnosticFinding>
-        {
-            new(FindingKind.ApproachTimeDifference, selected.ApproachSeconds - reference.ApproachSeconds, FindingUnit.Seconds),
-            new(FindingKind.DepartureTimeDifference, selected.DepartureSeconds - reference.DepartureSeconds, FindingUnit.Seconds)
-        };
+        var findings = new List<DiagnosticFinding>();
+        if (selected.ApproachSeconds - reference.ApproachSeconds is { } approach)
+            findings.Add(new(FindingKind.ApproachTimeDifference, approach, FindingUnit.Seconds));
+        if (selected.DepartureSeconds - reference.DepartureSeconds is { } departure)
+            findings.Add(new(FindingKind.DepartureTimeDifference, departure, FindingUnit.Seconds));
         var exitSpeed = selected.ExitSpeedKph - reference.ExitSpeedKph;
         if (Math.Abs(exitSpeed) >= options.MinimumExitSpeedDifferenceKph)
             findings.Add(new(FindingKind.ExitSpeedDifference, exitSpeed, FindingUnit.KilometersPerHour));
         if (selected.BrakeOnsetProgress is { } selectedBrake && reference.BrakeOnsetProgress is { } referenceBrake)
         {
-            var difference = (selectedBrake - referenceBrake) * lengthMeters;
+            var selectedDistance = section?.DistanceFromEntry(selectedBrake) ?? selectedBrake;
+            var referenceDistance = section?.DistanceFromEntry(referenceBrake) ?? referenceBrake;
+            var difference = (selectedDistance - referenceDistance) * lengthMeters;
             if (Math.Abs(difference) >= options.MinimumBrakeOnsetDifferenceMeters)
                 findings.Add(new(FindingKind.BrakeOnsetDifference, difference, FindingUnit.Meters));
         }
         var brakeDifference = selected.BrakeAtPeakPercent - reference.BrakeAtPeakPercent;
-        if (Math.Abs(brakeDifference) >= options.MinimumBrakeDifferencePercent)
-            findings.Add(new(FindingKind.BrakeAtPeakDifference, brakeDifference, FindingUnit.PercentagePoints));
+        if (brakeDifference is { } measuredBrakeDifference && Math.Abs(measuredBrakeDifference) >= options.MinimumBrakeDifferencePercent)
+            findings.Add(new(FindingKind.BrakeAtPeakDifference, measuredBrakeDifference, FindingUnit.PercentagePoints));
         return findings.AsReadOnly();
     }
 

@@ -163,7 +163,10 @@ public sealed class SessionImporterTests : IDisposable
         Assert.Equal("Courbe = Étoile", map.AtProgress(.4).Name);
         Assert.True(map.AtProgress(0).WrapsStartFinish);
         Assert.Equal(.6, map.NamedCoverage, 10);
-        Assert.Equal(before.Sections.ToArray(), matched.Sections.ToArray());
+        Assert.Equal(4, matched.Sections.Count - 1);
+        Assert.Equal(new[] { "Main straight", null, "Courbe = Étoile", null }, matched.Sections.Skip(1).Select(section => section.Name));
+        Assert.Equal(before.Sections.Sum(section => section.Peaks.Count), matched.Sections.Sum(section => section.Peaks.Count));
+        Assert.Equal(1, matched.Sections.Skip(1).Sum(section => section.LengthProgress), 8);
         Assert.Null(imported.Sessions.Single(session => session.Identity.Id == otherId).SimulatorSections);
     }
 

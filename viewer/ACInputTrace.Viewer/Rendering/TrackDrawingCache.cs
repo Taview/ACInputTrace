@@ -50,6 +50,24 @@ internal sealed class TrackDrawingCache
         return geometry;
     }
 
+    public static StreamGeometry ContinuousPath(IEnumerable<TelemetrySample> rows)
+    {
+        var geometry = new StreamGeometry();
+        using (var context = geometry.Open())
+        {
+            var first = true;
+            foreach (var sample in rows)
+            {
+                var point = sample.Position.Planar;
+                if (first) context.BeginFigure(new(point.X, point.Z), isFilled: false, isClosed: false);
+                else context.LineTo(new(point.X, point.Z), isStroked: true, isSmoothJoin: true);
+                first = false;
+            }
+        }
+        geometry.Freeze();
+        return geometry;
+    }
+
     private static StreamGeometry LapPath(TelemetryLap lap)
     {
         var geometry = new StreamGeometry();

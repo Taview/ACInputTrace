@@ -119,13 +119,13 @@ public sealed class ReplayViewModel : ObservableObject
         }
     }
 
-    public void Load(RecordingSession session, TelemetryLap lap, TelemetryLap? ghost, TrackSection section, double? progress)
+    public void Load(RecordingSession session, TelemetryLap lap, TelemetryLap? ghost, TrackSection section, double? progress, RecordingSession? ghostSession = null)
     {
         Pause();
         updatingTimeline = true;
         try
         {
-            Timeline = new(session, lap, ghost, section, motion);
+            Timeline = new(session, lap, ghost, section, motion, ghostSession);
             positionSeconds = progress is { } distance ? Timeline.TimeAtProgress(distance) ?? Timeline.StartSeconds : Timeline.StartSeconds;
             RestoreMapOrientation(session.Identity);
             OnPropertyChanged(nameof(Timeline));
@@ -225,10 +225,11 @@ public sealed class ReplayViewModel : ObservableObject
     public void Step(int direction)
     {
         if (Timeline is not { } timeline) return;
-        var lap = timeline.SelectedLap;
-        var index = lap.FindTimeIndex(positionSeconds);
-        if (direction < 0 && lap.Samples[index].TimeSeconds < positionSeconds) index++;
-        Seek(lap.Samples[Math.Clamp(index + direction, 0, lap.Samples.Count - 1)].TimeSeconds);
+        var samples = timeline.SelectedReplaySamples;
+        var time = direction < 0
+            ? samples.LastOrDefault(sample => sample.TimeSeconds < positionSeconds).TimeSeconds
+            : samples.FirstOrDefault(sample => sample.TimeSeconds > positionSeconds, samples[^1]).TimeSeconds;
+        Seek(Math.Clamp(time, RangeStartSeconds, RangeEndSeconds));
     }
 
     private void RefreshFrame(bool refreshReadout)

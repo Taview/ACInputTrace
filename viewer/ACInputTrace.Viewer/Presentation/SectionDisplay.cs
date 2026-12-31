@@ -6,90 +6,47 @@ namespace ACInputTrace.Viewer.Presentation;
 /// <summary>Presentation identity of a simulator region; equal names alone do not identify a region.</summary>
 public sealed record SectionGroupLabel(int RegionIndex, string Name);
 
-public sealed record SectionChoice(TrackSection Section, string Name, string Description, string CandidateLabel,
-    string SelectorLabel, SectionGroupLabel? Group)
-{
-    public bool IsNamed => Group is not null;
-}
+public sealed record SectionChoice(TrackSection Section, string Name, string Description, string OrdinalLabel,
+    string SelectorLabel, SectionGroupLabel? Group);
 
-/// <summary>Session-specific presentation of existing curvature candidates. Names never change their timing gates.</summary>
+/// <summary>Displays actual section intervals, with independent ordinal numbering for internal curvature peaks.</summary>
 public sealed class SectionDisplay
 {
     private readonly Dictionary<TrackSection, SectionChoice> choices = new();
-    public static SectionDisplay Empty { get; } = new([], null);
+    public static SectionDisplay Empty { get; } = new([]);
 
-    public SectionDisplay(IEnumerable<TrackSection> sections, IReadOnlyList<SectionPeakGroup>? groups)
+    public SectionDisplay(IEnumerable<TrackSection> sections)
     {
-        var orderedSections = sections.ToArray();
-        foreach (var section in orderedSections)
-            choices.Add(section, OrdinalChoice(section));
-
-        if (groups is not null)
+        var ordered = sections.ToArray();
+        var repeatedNames = ordered.Where(section => section.Name is not null)
+            .GroupBy(section => section.Name!, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var section in ordered)
         {
-            var repeatedNames = groups.Where(group => group.Region.IsNamed && group.Candidates.Count > 0)
-                .GroupBy(group => group.Region.Name!, StringComparer.OrdinalIgnoreCase)
-                .Where(group => group.Count() > 1)
-                .Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            for (var index = 0; index < groups.Count; index++)
-            {
-                var group = groups[index];
-                if (group.Region.Name is not { } name) continue;
-                var groupLabel = new SectionGroupLabel(index, name);
-                foreach (var candidate in group.Candidates)
-                {
-                    if (!choices.ContainsKey(candidate)) continue;
-                    var ordinal = OrdinalName(candidate);
-                    var label = group.Candidates.Count > 1 || repeatedNames.Contains(name)
-                        ? string.Format(UiText.NamedCandidateFormat, name, ordinal) : name;
-                    choices[candidate] = new(candidate, label,
-                        string.Format(UiText.NamedCandidateDescription, name, ordinal), ordinal, label, groupLabel);
-                }
-            }
-
-            // A wrapping region can have separated runs in the circuit's ordinal ordering.
-            // Start each run with its full name, never combine different regions with equal names.
-            SectionGroupLabel? previousGroup = null;
-            foreach (var section in orderedSections)
-            {
-                var choice = choices[section];
-                if (choice.Group is not null && choice.Group == previousGroup)
-                    choices[section] = choice with { SelectorLabel = string.Format(UiText.ContinuationCandidateFormat, choice.CandidateLabel) };
-                previousGroup = choice.Group;
-            }
+            var ordinal = OrdinalName(section);
+            var name = section.Name is { } caption && repeatedNames.Contains(caption)
+                ? string.Format(UiText.NamedSectionFormat, caption, ordinal) : section.Name ?? ordinal;
+            var group = section.Name is { } label ? new SectionGroupLabel(section.Number, label) : null;
+            var description = section.Number == 0 ? UiText.FullCircuit :
+                string.Format(UiText.SectionDescription, name == ordinal ? ordinal : string.Format(UiText.NamedSectionFormat, section.Name, ordinal),
+                    section.Peaks.Count);
+            choices.Add(section, new(section, name, description, ordinal, name, group));
         }
-
-        Choices = Array.AsReadOnly(orderedSections.Select(section => choices[section]).ToArray());
+        Choices = Array.AsReadOnly(ordered.Select(section => choices[section]).ToArray());
     }
 
     public IReadOnlyList<SectionChoice> Choices { get; }
-    public SectionChoice For(TrackSection section) => choices.TryGetValue(section, out var choice) ? choice : OrdinalChoice(section);
+    public SectionChoice For(TrackSection section) => choices.TryGetValue(section, out var choice) ? choice :
+        new(section, section.Name ?? OrdinalName(section), OrdinalName(section), OrdinalName(section),
+            section.Name ?? OrdinalName(section), null);
 
-    /// <summary>A full-circuit map uses one caption for each named region, anchored at its first
-    /// available curvature peak. Unnamed candidates retain their individual ordinal labels.</summary>
-    public IEnumerable<(TrackSection Candidate, string Name)> CircuitLabels(IEnumerable<TrackSection> sections)
+    public IEnumerable<(TrackSection Section, string Name)> CircuitLabels(IEnumerable<TrackSection> sections)
     {
-        var shownGroups = new HashSet<SectionGroupLabel>();
         foreach (var section in sections)
-        {
-            if (section.Number == 0 || !section.CurvaturePeakProgress.HasValue) continue;
-            var choice = For(section);
-            if (choice.Group is { } group)
-            {
-                if (shownGroups.Add(group))
-                    yield return (section, group.Name);
-            }
-            else
-                yield return (section, choice.CandidateLabel);
-        }
-    }
-
-    private static SectionChoice OrdinalChoice(TrackSection section)
-    {
-        var name = OrdinalName(section);
-        return new(section, name, name, name, name, null);
+            if (section.Number != 0)
+                yield return (section, For(section).Name);
     }
 
     private static string OrdinalName(TrackSection section) => section.Number == 0 ? UiText.FullCircuit :
-        string.Format(UiText.CornerNumberFormat, section.Number);
+        string.Format(UiText.SectionNumberFormat, section.Number);
 }

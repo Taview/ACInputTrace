@@ -30,10 +30,6 @@ public static class UiText
     public static string BuildVersionWithoutRevisionFormat => Get(nameof(BuildVersionWithoutRevisionFormat));
     public static string CornerAnalysis => Get(nameof(CornerAnalysis));
     public static string CornerHeatmap => Get(nameof(CornerHeatmap));
-    public static string ContinuationCandidateFormat => Get(nameof(ContinuationCandidateFormat));
-    public static string NamedCandidateFormat => Get(nameof(NamedCandidateFormat));
-    public static string NamedCandidateDescription => Get(nameof(NamedCandidateDescription));
-    public static string CornerNumberFormat => Get(nameof(CornerNumberFormat));
     public static string CornerReference => Get(nameof(CornerReference));
     public static string CurvaturePeak => Get(nameof(CurvaturePeak));
     public static string DeltaToBestSeconds => Get(nameof(DeltaToBestSeconds));
@@ -137,7 +133,6 @@ public static class UiText
     public static string SettingsWriteFailed => Get(nameof(SettingsWriteFailed));
     public static string Sideslip => Get(nameof(Sideslip));
     public static string Speed => Get(nameof(Speed));
-    public static string SpeedBrakeComparison => Get(nameof(SpeedBrakeComparison));
     public static string StartFinish => Get(nameof(StartFinish));
     public static string StartOfSection => Get(nameof(StartOfSection));
     public static string Steering => Get(nameof(Steering));
@@ -168,4 +163,20 @@ public static class UiText
     public static string SectionTotalVsGhost => Get(nameof(SectionTotalVsGhost));
     public static string LapTotalVsGhost => Get(nameof(LapTotalVsGhost));
     public static string SectionDeltaTrace => Get(nameof(SectionDeltaTrace));
+    public static string NamedSectionFormat => Get(nameof(NamedSectionFormat));
+    public static string SectionNumberFormat => Get(nameof(SectionNumberFormat));
+    public static string SectionDescription => Get(nameof(SectionDescription));
+    public static string PeakNumberFormat => Get(nameof(PeakNumberFormat));
+    public static string FallbackSectionSummary => Get(nameof(FallbackSectionSummary));
+    public static string SectionSpeedComparison => Get(nameof(SectionSpeedComparison));
+    public static string SectionBrakeComparison => Get(nameof(SectionBrakeComparison));
+    public static string PeakBreakdown => Get(nameof(PeakBreakdown));
+    public static string PeakElapsedSelected => Get(nameof(PeakElapsedSelected));
+    public static string PeakElapsedGhost => Get(nameof(PeakElapsedGhost));
+    public static string PeakElapsedDelta => Get(nameof(PeakElapsedDelta));
+    public static string PeakPositionMeters => Get(nameof(PeakPositionMeters));
+    public static string PeakSelectedSpeed => Get(nameof(PeakSelectedSpeed));
+    public static string PeakGhostSpeed => Get(nameof(PeakGhostSpeed));
+    public static string PeakSelectedBrake => Get(nameof(PeakSelectedBrake));
+    public static string PeakGhostBrake => Get(nameof(PeakGhostBrake));
 }

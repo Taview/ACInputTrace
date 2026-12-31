@@ -23,6 +23,7 @@ public sealed class TelemetryLap
             throw new ArgumentException("At least two telemetry samples are required.", nameof(recordedSamples));
 
         var firstTime = samples[0].TimeSeconds;
+        RecordingStartSeconds = firstTime;
         var previousTime = firstTime;
         for (var index = 0; index < samples.Length; index++)
         {
@@ -47,6 +48,7 @@ public sealed class TelemetryLap
     public LapResult Result { get; }
     public IReadOnlyList<TelemetrySample> Samples { get; }
     public IReadOnlyList<TelemetrySample> ProgressSamples { get; }
+    public double RecordingStartSeconds { get; }
     public double DurationSeconds => samples[^1].TimeSeconds;
 
     public bool IsContinuous(TelemetrySample first, TelemetrySample second) =>
@@ -96,13 +98,18 @@ public sealed class TelemetryLap
     /// <summary>Returns the recorded interval including interpolated gates, or null if coverage is incomplete.</summary>
     public IReadOnlyList<TelemetrySample>? GetContinuousSectionSamples(TrackSection section)
     {
-        if (!TryAtProgress(section.EntryProgress, out var entry) ||
-            !TryAtProgress(section.ExitProgress, out var exit) ||
-            exit.TimeSeconds <= entry.TimeSeconds)
+        if (section.WrapsStartFinish || !TryAtProgress(section.EntryProgress, out var entry) ||
+            !TryAtProgress(section.ExitProgress, out var exit))
             return null;
+        return GetContinuousSamplesBetween(entry, exit);
+    }
+
+    internal IReadOnlyList<TelemetrySample>? GetContinuousSamplesBetween(TelemetrySample entry, TelemetrySample exit)
+    {
+        if (exit.TimeSeconds <= entry.TimeSeconds) return null;
 
         var rows = new List<TelemetrySample> { entry };
-        var firstIndex = FindTimeIndex(entry.TimeSeconds);
+        var firstIndex = entry.TimeSeconds < samples[0].TimeSeconds ? -1 : FindTimeIndex(entry.TimeSeconds);
         var lastIndex = FindTimeIndex(exit.TimeSeconds);
         for (var index = firstIndex + 1; index <= lastIndex; index++)
         {
@@ -115,6 +122,27 @@ public sealed class TelemetryLap
             if (!IsContinuous(rows[index - 1], rows[index])) return null;
 
         return rows.AsReadOnly();
+    }
+
+    internal bool TryFinishLineCrossing(TelemetryLap next, out TelemetrySample gate)
+    {
+        gate = default;
+        if (next.Number != Number + 1) return false;
+        var last = samples[^1];
+        var first = next.samples[0];
+        var elapsed = next.RecordingStartSeconds + first.TimeSeconds - RecordingStartSeconds - last.TimeSeconds;
+        var distance = 1 - last.Progress + first.Progress;
+        if (elapsed <= 0 || elapsed > options.MaximumInterpolationGapSeconds ||
+            last.Progress <= first.Progress || distance > options.ProgressWrapThreshold ||
+            first.LapTimeSeconds >= last.LapTimeSeconds ||
+            (first.Position.Planar - last.Position.Planar).Length > options.MaximumInterpolationGapMeters)
+            return false;
+
+        var fraction = distance > 0 ? (1 - last.Progress) / distance : 0;
+        var adjustedFirst = first with { TimeSeconds = last.TimeSeconds + elapsed, Progress = first.Progress + 1,
+            LapTimeSeconds = last.LapTimeSeconds + elapsed };
+        gate = TelemetrySample.Interpolate(last, adjustedFirst, fraction) with { Progress = 1 };
+        return true;
     }
 
     private TelemetrySample[] SelectProgressTraversal()

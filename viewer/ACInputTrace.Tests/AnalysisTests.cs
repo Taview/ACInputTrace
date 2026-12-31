@@ -87,7 +87,7 @@ public sealed class AnalysisTests
         var selected = analyzer.Measure(Lap(), section)!;
         var reference = analyzer.Measure(Lap(2, 8), section)!;
         Assert.Equal(6, selected.DurationSeconds, 7);
-        Assert.Equal(3, selected.ApproachSeconds, 7);
+        Assert.Equal(3, selected.ApproachSeconds!.Value, 7);
         Assert.Equal(80, selected.MinimumSpeedKph, 7);
         Assert.Equal(0.3, selected.BrakeOnsetProgress!.Value, 7);
         Assert.Equal(0.6, selected.ThrottlePickupProgress!.Value, 7);

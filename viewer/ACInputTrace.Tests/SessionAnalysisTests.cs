@@ -28,8 +28,8 @@ public sealed class SessionAnalysisTests
         Assert.Equal(4, report.LapSpreadSeconds!.Value);
         var comparison = report.Compare(selected, corner)!;
         Assert.Equal(1.2, comparison.LossSeconds, 7);
-        Assert.Equal(0.6, comparison.ApproachLossSeconds, 7);
-        Assert.Equal(0.6, comparison.DepartureLossSeconds, 7);
+        Assert.Equal(0.6, comparison.ApproachLossSeconds!.Value, 7);
+        Assert.Equal(0.6, comparison.DepartureLossSeconds!.Value, 7);
         Assert.NotNull(report.MeasurementFor(invalid, Corner));
         Assert.True(report.Compare(invalid, corner)!.LossSeconds < 0);
     }
@@ -93,22 +93,26 @@ public sealed class SessionAnalysisTests
     }
 
     [Fact]
-    public void SimulatorSectionGroupingIsOptionalAndDoesNotChangeCornerMetrics()
+    public void SimulatorSectionsMeasureTheirOwnGatesIncludingUnnamedAndZeroPeakIntervals()
     {
         var lap = Lap();
         var legacy = Session([lap]);
         var without = Analyze(legacy);
-        Assert.Null(without.SectionPeakGroups);
+        Assert.Equal(6, Assert.Single(without.Corners).FastestMetrics!.DurationSeconds, 7);
+        var map = new TrackSectionMap([new(0, "Complex", .4, .6), new(1, "Straight", .7, .8)]);
+        var sections = SectionCatalog.Create(map, legacy.Sections);
+        var withMetadata = Analyze(legacy with { SimulatorSections = map, Sections = sections });
 
-        var withMetadata = Analyze(legacy with
-        {
-            SimulatorSections = new TrackSectionMap([new(0, "Complex", .4, .6)])
-        });
-
-        var groups = Assert.IsAssignableFrom<IReadOnlyList<SectionPeakGroup>>(withMetadata.SectionPeakGroups);
-        Assert.Same(Corner, Assert.Single(Assert.Single(groups.Where(group => group.Region.Name == "Complex")).Candidates));
-        Assert.Equal(without.Corners.ToArray(), withMetadata.Corners.ToArray());
-        Assert.Equal(without.MeasurementFor(lap, Corner), withMetadata.MeasurementFor(lap, Corner));
+        var complex = Assert.Single(withMetadata.Corners.Where(corner => corner.Section.Name == "Complex"));
+        Assert.Equal(2, complex.FastestMetrics!.DurationSeconds, 7);
+        Assert.Equal(1, Assert.Single(complex.Section.Peaks).Number);
+        var straight = Assert.Single(withMetadata.Corners.Where(corner => corner.Section.Name == "Straight"));
+        Assert.Empty(straight.Section.Peaks);
+        Assert.Equal(1, straight.FastestMetrics!.DurationSeconds, 7);
+        Assert.Null(straight.FastestMetrics.ApproachSeconds);
+        Assert.Null(straight.FastestMetrics.BrakeAtPeakPercent);
+        Assert.Contains(withMetadata.Corners, corner => corner.Section.Name is null && corner.FastestMetrics is not null);
+        Assert.Null(withMetadata.MeasurementFor(lap, Corner));
     }
 
     private static SessionAnalysis Analyze(RecordingSession session) => new SessionAnalyzer(new(Options)).Analyze(session);

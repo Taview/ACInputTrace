@@ -15,7 +15,7 @@ public sealed class SessionOverviewDisplayTests
         var session = new RecordingSession(new("test", null, "car", "track", "layout"), Circle(),
             TrackGeometrySource.SessionMatched, [Lap(10, 12), Lap(2, 8), Lap(3, 10), Lap(4, 6, valid: false), Lap(5, 4, complete: false)], sections);
         var report = new SessionAnalyzer(new(Options)).Analyze(session);
-        var rows = new SessionOverviewDisplay(report, new SectionDisplay(sections, report.SectionPeakGroups)).Heatmap.Rows;
+        var rows = new SessionOverviewDisplay(report, new SectionDisplay(sections)).Heatmap.Rows;
 
         Assert.Equal(new[] { 2, 3, 4, 5, 10 }, rows.Select(row => row.LapNumber));
         Assert.Equal(new[] { 4, 2, 3, 10 }, rows.Where(row => row.LapTimeSeconds.HasValue)

@@ -38,7 +38,7 @@ public sealed class SessionOverviewDisplay
             var description = corner.FastestLap is { } reference
                 ? string.Format(UiText.ReferenceColumn, label.Description, reference.Number, corner.FastestMetrics!.DurationSeconds, corner.ValidMeasurements)
                 : string.Format(UiText.MissingReferenceColumn, label.Description);
-            return new HeatmapColumn(label.CandidateLabel, description, label.Group);
+            return new HeatmapColumn(label.OrdinalLabel, description, label.Group);
         }).ToArray();
         var rows = session.Laps.OrderBy(lap => lap.Number).Select(lap =>
         {
@@ -76,17 +76,22 @@ public sealed class SessionOverviewDisplay
         var description = metrics is null ? UiText.MissingSectionGates :
             corner.FastestLap is null ? UiText.NoVerifiedReference :
             string.Format(UiText.HeatmapCellDetails, labels.For(corner.Section).Description, lap.Number, metrics.DurationSeconds, corner.FastestLap.Number);
-        if (!lap.Result.IsReferenceEligible) description += UiText.UnverifiedLapSuffix;
+        if (metrics?.IsReferenceEligible != true) description += UiText.UnverifiedLapSuffix;
         return new(comparison is null ? UiText.NotAvailable : Signed(comparison.LossSeconds),
-            comparison?.LossSeconds, CornerHeatmapScale.ForLoss(comparison?.LossSeconds, lap.Result.IsReferenceEligible), description, review);
+            comparison?.LossSeconds, CornerHeatmapScale.ForLoss(comparison?.LossSeconds, metrics?.IsReferenceEligible == true), description, review);
     }
 
     private CornerPriority CreatePriority(CornerSummary corner, CornerComparison? comparison, TelemetryLap? lap)
     {
         var details = lap?.Result.IsReferenceEligible != true ? UiText.SelectValidLap :
             comparison is null ? UiText.MissingSelectedMeasurement :
-            string.Format(UiText.PhaseComparison, Signed(comparison.ApproachLossSeconds), Signed(comparison.DepartureLossSeconds)) +
-            string.Format(UiText.SpeedBrakeComparison, Signed(comparison.MinimumSpeedDifferenceKph, "0.0"), Signed(comparison.ExitSpeedDifferenceKph, "0.0"), Signed(comparison.BrakeAtPeakDifferencePercentagePoints, "0.0"));
+            string.Format(UiText.SectionSpeedComparison, Signed(comparison.MinimumSpeedDifferenceKph, "0.0"), Signed(comparison.ExitSpeedDifferenceKph, "0.0"));
+        if (comparison?.ApproachLossSeconds is { } approach && comparison.DepartureLossSeconds is { } departure)
+            details = string.Format(UiText.PhaseComparison, Signed(approach), Signed(departure)) + details;
+        if (comparison?.BrakeAtPeakDifferencePercentagePoints is { } brake)
+            details += string.Format(UiText.SectionBrakeComparison, Signed(brake, "0.0"));
+        if (comparison is { SelectedMetrics.IsReferenceEligible: false })
+            details += UiText.UnverifiedLapSuffix;
         var review = lap is not null && comparison is not null ? new CornerReview(lap, corner.Section, corner.FastestLap) : null;
         return new(string.Format(UiText.CornerReference, labels.For(corner.Section).Name, corner.FastestLap!.Number),
             string.Format(UiText.MedianLoss, corner.MedianLossSeconds),

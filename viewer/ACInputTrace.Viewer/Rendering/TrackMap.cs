@@ -142,12 +142,14 @@ public sealed class TrackMap : LayeredDrawingSurface
                 if (lap != timeline.SelectedLap && lap != timeline.GhostLap) context.DrawGeometry(null, pen, cache.PathFor(lap));
         }
         if (timeline.GhostLap is { } ghost)
-            context.DrawGeometry(null, RenderPalette.CreatePen(RenderPalette.Ghost, 1.65 / scale, DashStyles.Dash), cache.PathFor(ghost));
-        context.DrawGeometry(null, RenderPalette.CreatePen(RenderPalette.Selected, 1.8 / scale), cache.PathFor(timeline.SelectedLap));
-        if (timeline.Section.CurvaturePeakProgress is { } marker)
+            context.DrawGeometry(null, RenderPalette.CreatePen(RenderPalette.Ghost, 1.65 / scale, DashStyles.Dash),
+                timeline.HasCompleteGhostTraversal ? TrackDrawingCache.ContinuousPath(timeline.GhostReplaySamples) : cache.PathFor(ghost));
+        context.DrawGeometry(null, RenderPalette.CreatePen(RenderPalette.Selected, 1.8 / scale),
+            timeline.HasCompleteSelectedTraversal ? TrackDrawingCache.ContinuousPath(timeline.SelectedReplaySamples) : cache.PathFor(timeline.SelectedLap));
+        if (timeline.Section.Number != 0)
         {
             DrawGate(timeline.Section.EntryProgress, RenderPalette.Selected);
-            DrawGate(marker, RenderPalette.Ghost);
+            foreach (var peak in timeline.Section.Peaks) DrawGate(peak.Progress, RenderPalette.Ghost);
             DrawGate(timeline.Section.ExitProgress, RenderPalette.Velocity);
         }
         worldTransform.Matrix = camera.Matrix;
@@ -238,15 +240,16 @@ public sealed class TrackMap : LayeredDrawingSurface
         if (timeline.Section.Number == 0)
         {
             mapLabels.Add((track.Points[0].Center, RenderPalette.FormatText(UiText.StartFinish, labelPixelsPerDip)));
-            foreach (var (candidate, name) in SectionLabels.CircuitLabels(timeline.Session.Sections))
-                if (candidate.CurvaturePeakProgress is { } progress)
-                    mapLabels.Add((track.AtProgress(progress).Center, RenderPalette.FormatText(name, labelPixelsPerDip)));
+            foreach (var (section, name) in SectionLabels.CircuitLabels(timeline.Session.Sections))
+                mapLabels.Add((track.AtProgress(section.ProgressAtDistance(section.LengthProgress / 2)).Center,
+                    RenderPalette.FormatText(name, labelPixelsPerDip)));
         }
         else
         {
             mapLabels.Add((track.AtProgress(timeline.Section.EntryProgress).Left, RenderPalette.FormatText(UiText.Entry, labelPixelsPerDip, RenderPalette.Selected)));
-            if (timeline.Section.CurvaturePeakProgress is { } progress)
-                mapLabels.Add((track.AtProgress(progress).Left, RenderPalette.FormatText(UiText.CurvaturePeak, labelPixelsPerDip, RenderPalette.Ghost)));
+            foreach (var peak in timeline.Section.Peaks)
+                mapLabels.Add((track.AtProgress(peak.Progress).Left,
+                    RenderPalette.FormatText(string.Format(UiText.PeakNumberFormat, peak.Number), labelPixelsPerDip, RenderPalette.Ghost)));
             mapLabels.Add((track.AtProgress(timeline.Section.ExitProgress).Left, RenderPalette.FormatText(UiText.Exit, labelPixelsPerDip, RenderPalette.Velocity)));
         }
         var desiredMeters = 80 / camera.Scale;

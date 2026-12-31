@@ -80,7 +80,7 @@ public sealed class TelemetryChart : LayeredDrawingSurface
 
             double FindMaximum(TelemetryLap lap, double currentMaximum)
             {
-                foreach (var sample in lap.ProgressSamples)
+                foreach (var sample in ReferenceEquals(lap, timeline.SelectedLap) ? timeline.SelectedTrace : timeline.GhostTrace)
                     if (section.Contains(sample.Progress) && trace.Value(sample, timeline) is { } value)
                         currentMaximum = Math.Max(currentMaximum, Math.Abs(value));
                 return currentMaximum;
@@ -95,7 +95,7 @@ public sealed class TelemetryChart : LayeredDrawingSurface
                 using (var path = geometry.Open())
                 {
                     TelemetrySample? previous = null;
-                    foreach (var sample in lap.ProgressSamples)
+                    foreach (var sample in ReferenceEquals(lap, timeline.SelectedLap) ? timeline.SelectedTrace : timeline.GhostTrace)
                     {
                         if (!section.Contains(sample.Progress)) continue;
                         if (trace.Value(sample, timeline) is not { } value || !double.IsFinite(value))
@@ -104,7 +104,7 @@ public sealed class TelemetryChart : LayeredDrawingSurface
                             continue;
                         }
                         var point = new Point(ProjectX(sample.Progress, timeline), ProjectY(value));
-                        if (previous is null || !lap.IsContinuous(previous.Value, sample))
+                        if (previous is null || !timeline.IsTraceContinuous(lap, previous.Value, sample))
                             path.BeginFigure(point, false, false);
                         else path.LineTo(point, true, true);
                         previous = sample;
@@ -152,7 +152,7 @@ public sealed class TelemetryChart : LayeredDrawingSurface
     }
 
     private double ProjectX(double progress, ReplayTimeline timeline) => LabelWidth +
-        (progress - timeline.Section.EntryProgress) / (timeline.Section.ExitProgress - timeline.Section.EntryProgress) * PlotWidth;
+        timeline.Section.DistanceFromEntry(progress) / timeline.Section.LengthProgress * PlotWidth;
 
     private void DrawCursor()
     {
@@ -185,7 +185,7 @@ public sealed class TelemetryChart : LayeredDrawingSurface
     {
         if (Timeline is not { } timeline) return;
         var fraction = Math.Clamp((point.X - LabelWidth) / PlotWidth, 0, 1);
-        var progress = timeline.Section.EntryProgress + fraction * (timeline.Section.ExitProgress - timeline.Section.EntryProgress);
+        var progress = timeline.Section.ProgressAtDistance(fraction * timeline.Section.LengthProgress);
         if (SeekCommand?.CanExecute(progress) == true) SeekCommand.Execute(progress);
     }
 }

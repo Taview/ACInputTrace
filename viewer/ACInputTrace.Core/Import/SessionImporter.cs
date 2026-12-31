@@ -93,7 +93,7 @@ public sealed partial class SessionImporter(AnalysisOptions options)
                 }
 
                 if (laps.Count == 0) continue;
-                var sections = new CornerDetector(options).Detect(track);
+                var candidates = new CornerDetector(options).Detect(track);
                 TrackSectionMap? simulatorSections = null;
                 var sectionsPath = byName.GetValueOrDefault(group.Key + "_track_sections.ini");
                 if (sectionsPath is not null)
@@ -107,7 +107,7 @@ public sealed partial class SessionImporter(AnalysisOptions options)
                         issues.Add(new(Path.GetFileName(sectionsPath), exception.Message));
                     }
                 }
-                sessions.Add(new(identity, track, geometrySource, Array.AsReadOnly(laps.OrderBy(lap => lap.Number).ToArray()), sections)
+                sessions.Add(new(identity, track, geometrySource, Array.AsReadOnly(laps.OrderBy(lap => lap.Number).ToArray()), SectionCatalog.Create(simulatorSections, candidates))
                 {
                     SimulatorSections = simulatorSections
                 });

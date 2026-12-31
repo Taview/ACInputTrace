@@ -8,7 +8,7 @@ namespace ACInputTrace.Tests;
 public sealed class SectionDisplayTests
 {
     [Fact]
-    public void LabelsPreserveCandidateIdentityWithNamedMultiPeakRepeatedAndUnnamedRegions()
+    public void ConfiguredSectionsHaveIndependentOrdinalsAndOneNameEvenWithMultiplePeaks()
     {
         var map = new TrackSectionMap([
             new(0, "One", .1, .2),
@@ -22,53 +22,49 @@ public sealed class SectionDisplayTests
             Candidate(4, .55), Candidate(5, .75), Candidate(6, .95)
         ];
 
-        var display = new SectionDisplay(candidates, SectionPeakGrouping.Group(map, candidates));
-
-        Assert.Equal(new[] { "Full circuit", "One", "Complex · T2", "Complex · T3",
-            "Repeated · T4", "Repeated · T5", "T6" }, display.Choices.Select(choice => choice.Name));
-        Assert.Equal(new[] { "Full circuit", "One", "Complex · T2", "↳ T3",
-            "Repeated · T4", "Repeated · T5", "T6" }, display.Choices.Select(choice => choice.SelectorLabel));
-        Assert.Equal(candidates, display.Choices.Select(choice => choice.Section));
+        var sections = SectionCatalog.Create(map, candidates);
+        var display = new SectionDisplay(sections);
+        var complex = Assert.Single(sections.Where(section => section.Name == "Complex"));
+        Assert.Equal(.25, complex.EntryProgress);
+        Assert.Equal(.4, complex.ExitProgress);
+        Assert.Equal(new[] { 1, 2 }, complex.Peaks.Select(peak => peak.Number));
+        Assert.Equal(new[] { .3, .35 }, complex.Peaks.Select(peak => peak.Progress));
+        Assert.Equal("Complex", display.For(complex).Name);
+        var repeated = sections.Where(section => section.Name == "Repeated").ToArray();
+        Assert.NotEqual(display.For(repeated[0]).Name, display.For(repeated[1]).Name);
+        Assert.Empty(Assert.Single(sections.Where(section => section.Name == "Empty")).Peaks);
+        Assert.Equal(sections.Skip(1).Select(section => section.Number), Enumerable.Range(1, sections.Count - 1));
+        Assert.Equal(sections.Count - 1, display.CircuitLabels(sections).Count());
+        Assert.All(sections.Skip(1).Where(section => section.Name is null),
+            section => Assert.Equal($"S{section.Number}", display.For(section).Name));
         var spans = SectionHeaderSpan.Create(display.Choices.Skip(1).Select(choice => choice.Group).ToArray());
-        Assert.Equal(new[] { ("One", 0, 1), ("Complex", 1, 2), ("Repeated", 3, 1), ("Repeated", 4, 1) },
-            spans.Select(span => (span.Group.Name, span.StartColumn, span.ColumnCount)));
-        Assert.NotEqual(spans[2].Group, spans[3].Group);
-        Assert.All(display.Choices.Skip(1).Take(5), choice => Assert.True(choice.IsNamed));
-        Assert.False(display.For(candidates[6]).IsNamed);
-        Assert.Contains("T1", display.For(candidates[1]).Description);
-        Assert.Same(candidates[2], display.For(candidates[2]).Section);
-        Assert.Equal(new[] { (1, "One"), (2, "Complex"), (4, "Repeated"), (5, "Repeated"), (6, "T6") },
-            display.CircuitLabels(candidates).Select(label => (label.Candidate.Number, label.Name)));
+        Assert.All(spans, span => Assert.Equal(1, span.ColumnCount));
     }
 
     [Fact]
-    public void LegacySessionKeepsOrdinalLabels()
+    public void FallbackRetainsCandidateWindowsWithLocalPeakOne()
     {
         var candidate = Candidate(5, .5);
-        var display = new SectionDisplay([TrackSection.FullCircuit, candidate], null);
-        Assert.Equal("T5", display.For(candidate).Name);
-        Assert.False(display.For(candidate).IsNamed);
-        Assert.Equal("T5", SectionDisplay.Empty.For(candidate).Name);
-        Assert.Equal((candidate, "T5"), Assert.Single(display.CircuitLabels([TrackSection.FullCircuit, candidate])));
-        Assert.Equal((candidate, "T5"), Assert.Single(SectionDisplay.Empty.CircuitLabels([candidate])));
+        TrackSection[] candidates = [TrackSection.FullCircuit, candidate];
+        var sections = SectionCatalog.Create(null, candidates);
+        Assert.Same(candidates, sections);
+        var display = new SectionDisplay(sections);
+        Assert.Equal("S5", display.For(candidate).Name);
+        Assert.Equal(1, Assert.Single(candidate.Peaks).Number);
+        Assert.Equal((candidate, "S5"), Assert.Single(display.CircuitLabels(sections)));
     }
 
     [Fact]
-    public void WrappingRegionProducesSeparateHeaderSpansAtEachEnd()
+    public void WrappingRegionHasOneSectionWithPeaksInDrivingOrder()
     {
         var map = new TrackSectionMap([new(0, "Start", .9, .1), new(1, "Middle", .4, .6)]);
         TrackSection[] candidates = [TrackSection.FullCircuit, Candidate(1, .05), Candidate(2, .5), Candidate(3, .95)];
-
-        var display = new SectionDisplay(candidates, SectionPeakGrouping.Group(map, candidates));
-        var spans = SectionHeaderSpan.Create(display.Choices.Skip(1).Select(choice => choice.Group).ToArray());
-
-        Assert.Equal(new[] { ("Start", 0, 1), ("Middle", 1, 1), ("Start", 2, 1) },
-            spans.Select(span => (span.Group.Name, span.StartColumn, span.ColumnCount)));
-        Assert.Equal(spans[0].Group, spans[2].Group);
-        Assert.Equal("Start · T1", display.For(candidates[1]).SelectorLabel);
-        Assert.Equal("Start · T3", display.For(candidates[3]).SelectorLabel);
-        Assert.Equal(new[] { (1, "Start"), (2, "Middle") },
-            display.CircuitLabels(candidates).Select(label => (label.Candidate.Number, label.Name)));
+        var sections = SectionCatalog.Create(map, candidates);
+        var wrap = Assert.Single(sections.Where(section => section.WrapsStartFinish));
+        Assert.Equal((.9, .1), (wrap.EntryProgress, wrap.ExitProgress));
+        Assert.Equal(new[] { (1, .95), (2, .05) }, wrap.Peaks.Select(peak => (peak.Number, peak.Progress)));
+        Assert.Equal(1, Assert.Single(sections.Single(section => section.Name == "Middle").Peaks).Number);
+        Assert.Equal(1, new SectionDisplay(sections).CircuitLabels(sections).Count(label => label.Name == "Start"));
     }
 
     private static TrackSection Candidate(int number, double peak) =>

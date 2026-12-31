@@ -10,11 +10,11 @@ public sealed record RankedCorner(CornerSummary Corner, CornerComparison? Compar
 public sealed record CornerComparison(CornerSummary Corner, SectionMetrics SelectedMetrics, SectionMetrics ReferenceMetrics)
 {
     public double LossSeconds => SelectedMetrics.DurationSeconds - ReferenceMetrics.DurationSeconds;
-    public double ApproachLossSeconds => SelectedMetrics.ApproachSeconds - ReferenceMetrics.ApproachSeconds;
-    public double DepartureLossSeconds => SelectedMetrics.DepartureSeconds - ReferenceMetrics.DepartureSeconds;
+    public double? ApproachLossSeconds => SelectedMetrics.ApproachSeconds - ReferenceMetrics.ApproachSeconds;
+    public double? DepartureLossSeconds => SelectedMetrics.DepartureSeconds - ReferenceMetrics.DepartureSeconds;
     public double MinimumSpeedDifferenceKph => SelectedMetrics.MinimumSpeedKph - ReferenceMetrics.MinimumSpeedKph;
     public double ExitSpeedDifferenceKph => SelectedMetrics.ExitSpeedKph - ReferenceMetrics.ExitSpeedKph;
-    public double BrakeAtPeakDifferencePercentagePoints => SelectedMetrics.BrakeAtPeakPercent - ReferenceMetrics.BrakeAtPeakPercent;
+    public double? BrakeAtPeakDifferencePercentagePoints => SelectedMetrics.BrakeAtPeakPercent - ReferenceMetrics.BrakeAtPeakPercent;
 }
 
 /// <summary>Session-local measurements; invalid laps are inspectable but never used as performance references.</summary>
@@ -24,8 +24,7 @@ public sealed class SessionAnalysis
 
     internal SessionAnalysis(RecordingSession session, IReadOnlyList<CornerSummary> corners,
         IReadOnlyDictionary<(TelemetryLap, TrackSection), SectionMetrics?> measurements,
-        int validLapCount, double? medianLapSeconds, double? lapSpreadSeconds,
-        IReadOnlyList<SectionPeakGroup>? sectionPeakGroups)
+        int validLapCount, double? medianLapSeconds, double? lapSpreadSeconds)
     {
         Session = session;
         Corners = corners;
@@ -33,13 +32,10 @@ public sealed class SessionAnalysis
         ValidLapCount = validLapCount;
         MedianLapSeconds = medianLapSeconds;
         LapSpreadSeconds = lapSpreadSeconds;
-        SectionPeakGroups = sectionPeakGroups;
     }
 
     public RecordingSession Session { get; }
     public IReadOnlyList<CornerSummary> Corners { get; }
-    /// <summary>Null when simulator section metadata is unavailable; otherwise includes every region.</summary>
-    public IReadOnlyList<SectionPeakGroup>? SectionPeakGroups { get; }
     public int ValidLapCount { get; }
     public double? MedianLapSeconds { get; }
     public double? LapSpreadSeconds { get; }
@@ -57,7 +53,7 @@ public sealed class SessionAnalysis
             .Select(corner => new RankedCorner(corner, selectedLap is null ? null : Compare(selectedLap, corner)));
         var canRankSelected = rankBySelectedLap && selectedLap?.Result.IsReferenceEligible == true;
         if (canRankSelected)
-            ranked = ranked.Where(entry => entry.Comparison is not null);
+            ranked = ranked.Where(entry => entry.Comparison?.SelectedMetrics.IsReferenceEligible == true);
         return ranked.OrderByDescending(entry => canRankSelected
                 ? entry.Comparison!.LossSeconds : entry.Corner.MedianLossSeconds!.Value)
             .ThenBy(entry => entry.Corner.Section.Number).ToArray();
@@ -77,9 +73,9 @@ public sealed class SessionAnalyzer(SectionAnalyzer sectionAnalyzer)
             foreach (var lap in session.Laps)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var metrics = sectionAnalyzer.Measure(lap, section);
+                var metrics = sectionAnalyzer.Measure(lap, section, session);
                 measurements.Add((lap, section), metrics);
-                if (lap.Result.IsReferenceEligible && metrics is not null)
+                if (metrics is { IsReferenceEligible: true })
                     validMeasurements.Add((lap, metrics));
             }
 
@@ -99,11 +95,9 @@ public sealed class SessionAnalyzer(SectionAnalyzer sectionAnalyzer)
 
         var validTimes = session.Laps.Where(lap => lap.Result.IsReferenceEligible)
             .Select(lap => lap.Result.Time.TotalSeconds).Order().ToArray();
-        var sectionPeakGroups = session.SimulatorSections is { } map
-            ? SectionPeakGrouping.Group(map, session.Sections) : null;
         return new(session, corners.AsReadOnly(), measurements, validTimes.Length,
             validTimes.Length == 0 ? null : Median(validTimes),
-            validTimes.Length < 2 ? null : validTimes[^1] - validTimes[0], sectionPeakGroups);
+            validTimes.Length < 2 ? null : validTimes[^1] - validTimes[0]);
     }
 
     private static double Median(double[] sortedValues)

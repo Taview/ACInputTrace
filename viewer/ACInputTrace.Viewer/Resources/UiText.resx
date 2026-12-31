@@ -28,7 +28,7 @@
     <value>All lines</value>
   </data>
   <data name="AnalysisDisclaimer" xml:space="preserve">
-    <value>Offline analysis · curvature candidates (simulator names when available), not verified apexes or official turn numbers · * lap not verified valid and complete</value>
+    <value>Offline analysis · simulator-defined section gates or calculated fallback windows · peaks are not verified apexes or official turn numbers · * unverified</value>
   </data>
   <data name="ApproachTimeDifference" xml:space="preserve">
     <value>Entry → curvature peak</value>
@@ -67,22 +67,10 @@
     <value>v{0} · revision unavailable</value>
   </data>
   <data name="CornerAnalysis" xml:space="preserve">
-    <value>Corner analysis</value>
+    <value>Section analysis</value>
   </data>
   <data name="CornerHeatmap" xml:space="preserve">
-    <value>Corner heatmap</value>
-  </data>
-  <data name="ContinuationCandidateFormat" xml:space="preserve">
-    <value>↳ {0}</value>
-  </data>
-  <data name="NamedCandidateFormat" xml:space="preserve">
-    <value>{0} · {1}</value>
-  </data>
-  <data name="NamedCandidateDescription" xml:space="preserve">
-    <value>{0} · curvature candidate {1}</value>
-  </data>
-  <data name="CornerNumberFormat" xml:space="preserve">
-    <value>T{0}</value>
+    <value>Section heatmap</value>
   </data>
   <data name="CornerReference" xml:space="preserve">
     <value>{0} · reference L{1}</value>
@@ -166,7 +154,7 @@
     <value>{0} · L{1}: {2:F3} s · reference L{3}</value>
   </data>
   <data name="HeatmapExplanation" xml:space="preserve">
-    <value>Time lost (seconds) against the fastest valid lap for each curvature candidate. Names identify simulator sections; timing still uses candidate gates. Select a cell to replay it against its reference.</value>
+    <value>Time lost (seconds) against the fastest valid continuous traversal of each section. Select a cell to replay the entire section against its reference.</value>
   </data>
   <data name="HeatmapLegend" xml:space="preserve">
     <value>Green ≤ {0:F2}s  ·  Olive &lt; {1:F2}s  ·  Amber &lt; {2:F2}s  ·  Red ≥ {2:F2}s  ·  Gray: unverified / missing</value>
@@ -244,7 +232,7 @@
     <value>—</value>
   </data>
   <data name="NotEnoughMeasurements" xml:space="preserve">
-    <value>At least two valid, continuous measurements are needed to compare a corner.</value>
+    <value>At least two valid, continuous measurements are needed to compare a section.</value>
   </data>
   <data name="Off" xml:space="preserve">
     <value>Off</value>
@@ -381,7 +369,7 @@
     <value>{0} recorded · {1} valid completed · {2} · {3}</value>
   </data>
   <data name="SectionPeakSummaryFormat" xml:space="preserve">
-    <value> · {0} named sections · {1} unnamed intervals · {2} assigned peaks</value>
+    <value> · {0} named sections · {1} unnamed sections · {2} curvature peaks</value>
   </data>
   <data name="SettingsReadFailed" xml:space="preserve">
     <value>Could not read saved viewer settings. Select a telemetry folder.</value>
@@ -394,9 +382,6 @@
   </data>
   <data name="Speed" xml:space="preserve">
     <value>Speed</value>
-  </data>
-  <data name="SpeedBrakeComparison" xml:space="preserve">
-    <value>Min speed {0} km/h · exit speed {1} km/h · brake at peak {2} pp</value>
   </data>
   <data name="StartFinish" xml:space="preserve">
     <value>S/F</value>
@@ -487,5 +472,53 @@
   </data>
   <data name="MapOrientationSaved" xml:space="preserve">
     <value>Orientation saved</value>
+  </data>
+  <data name="NamedSectionFormat" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="SectionNumberFormat" xml:space="preserve">
+    <value>S{0}</value>
+  </data>
+  <data name="SectionDescription" xml:space="preserve">
+    <value>{0} · {1} curvature peak(s)</value>
+  </data>
+  <data name="PeakNumberFormat" xml:space="preserve">
+    <value>Peak {0}</value>
+  </data>
+  <data name="FallbackSectionSummary" xml:space="preserve">
+    <value> · {0} calculated fallback sections</value>
+  </data>
+  <data name="SectionSpeedComparison" xml:space="preserve">
+    <value>Min speed {0} km/h · exit speed {1} km/h</value>
+  </data>
+  <data name="SectionBrakeComparison" xml:space="preserve">
+    <value> · brake at peak {0} pp</value>
+  </data>
+  <data name="PeakBreakdown" xml:space="preserve">
+    <value>Curvature peaks — selected vs ghost</value>
+  </data>
+  <data name="PeakElapsedSelected" xml:space="preserve">
+    <value>Selected (s from entry)</value>
+  </data>
+  <data name="PeakElapsedGhost" xml:space="preserve">
+    <value>Ghost (s from entry)</value>
+  </data>
+  <data name="PeakElapsedDelta" xml:space="preserve">
+    <value>Δ time (s from entry)</value>
+  </data>
+  <data name="PeakPositionMeters" xml:space="preserve">
+    <value>Position (m)</value>
+  </data>
+  <data name="PeakSelectedSpeed" xml:space="preserve">
+    <value>Selected (km/h)</value>
+  </data>
+  <data name="PeakGhostSpeed" xml:space="preserve">
+    <value>Ghost (km/h)</value>
+  </data>
+  <data name="PeakSelectedBrake" xml:space="preserve">
+    <value>Selected brake (%)</value>
+  </data>
+  <data name="PeakGhostBrake" xml:space="preserve">
+    <value>Ghost brake (%)</value>
   </data>
 </root>

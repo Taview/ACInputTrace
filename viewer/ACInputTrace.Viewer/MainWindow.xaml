@@ -204,6 +204,31 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <Expander DockPanel.Dock="Top" Header="{x:Static resources:UiText.PeakBreakdown}" Margin="0,0,0,5">
+                                    <Expander.Style>
+                                        <Style TargetType="Expander">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CornerAnalysis.HasPeaks}" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Expander.Style>
+                                    <DataGrid ItemsSource="{Binding CornerAnalysis.Peaks}" AutoGenerateColumns="False" IsReadOnly="True"
+                                              CanUserAddRows="False" CanUserDeleteRows="False" MaxHeight="180" HeadersVisibility="Column">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.CurvaturePeak}" Binding="{Binding Label}" SortMemberPath="Number"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakPositionMeters}" Binding="{Binding ProgressMeters, StringFormat=F1}"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakElapsedSelected}" Binding="{Binding SelectedSeconds, StringFormat=F3}"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakElapsedGhost}" Binding="{Binding GhostSeconds, StringFormat=F3}"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakElapsedDelta}" Binding="{Binding DeltaSeconds, StringFormat=F3}"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakSelectedSpeed}" Binding="{Binding SelectedSpeed, StringFormat=F1}"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakGhostSpeed}" Binding="{Binding GhostSpeed, StringFormat=F1}"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakSelectedBrake}" Binding="{Binding SelectedBrake, StringFormat=F1}"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakGhostBrake}" Binding="{Binding GhostBrake, StringFormat=F1}"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </Expander>
                                 <DataGrid ItemsSource="{Binding CornerAnalysis.Rows}" AutoGenerateColumns="False" IsReadOnly="True"
                                           CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
                                           Background="{StaticResource PanelBrush}" RowBackground="{StaticResource PanelBrush}" AlternatingRowBackground="{StaticResource AlternateRowBrush}"
