@@ -47,8 +47,10 @@ public sealed class SectionTimeComparisonTests
         Assert.Null(SectionTimeComparison.Create(complete, internalGap, Section));
     }
 
-    [Fact]
-    public void TotalIsIndependentOfCursorPositionAndGhostSynchronization()
+    [Theory]
+    [InlineData(GhostSynchronization.Distance)]
+    [InlineData(GhostSynchronization.Time)]
+    public void TotalIsIndependentOfCursorPositionAndGhostSynchronization(GhostSynchronization synchronization)
     {
         var selected = Lap(1, 10);
         var ghost = Lap(2, 8);
@@ -56,15 +58,22 @@ public sealed class SectionTimeComparisonTests
             TrackGeometrySource.SessionMatched, [selected, ghost], [TrackSection.FullCircuit, Section]);
         var timeline = new ReplayTimeline(session, selected, ghost, Section, new(Options));
 
-        var entry = timeline.FrameAt(timeline.StartSeconds, GhostSynchronization.Distance);
-        var exit = timeline.FrameAt(timeline.EndSeconds, GhostSynchronization.Time);
-        Assert.Equal(0, entry.DeltaSeconds!.Value, 8);
-        Assert.Equal(1.06, exit.DeltaSeconds!.Value, 8);
+        var entry = timeline.FrameAt(timeline.StartSeconds, synchronization);
+        var middle = timeline.FrameAt(timeline.TimeAtProgress(.5)!.Value, synchronization);
+        var exit = timeline.FrameAt(timeline.EndSeconds, synchronization);
+        Assert.Equal(.47, entry.LapDeltaSeconds!.Value, 8);
+        Assert.Equal(1, middle.LapDeltaSeconds!.Value, 8);
+        Assert.Equal(1.53, exit.LapDeltaSeconds!.Value, 8);
+        Assert.Equal(0, entry.SectionDeltaSeconds!.Value, 8);
+        Assert.Equal(.53, middle.SectionDeltaSeconds!.Value, 8);
+        Assert.Equal(1.06, exit.SectionDeltaSeconds!.Value, 8);
         Assert.Equal(1.06, timeline.TotalDeltaSeconds!.Value, 8);
 
         var fullLap = new ReplayTimeline(session, selected, ghost, TrackSection.FullCircuit, new(Options));
         Assert.Equal(2, fullLap.TotalDeltaSeconds!.Value, 8);
-        Assert.Equal(1, fullLap.FrameAt(5, GhostSynchronization.Distance).DeltaSeconds!.Value, 8);
+        var fullFrame = fullLap.FrameAt(5, synchronization);
+        Assert.Equal(1, fullFrame.LapDeltaSeconds!.Value, 8);
+        Assert.Null(fullFrame.SectionDeltaSeconds);
         Assert.Null(fullLap.SectionComparison);
         Assert.Null(new ReplayTimeline(session, selected, null, Section, new(Options)).TotalDeltaSeconds);
     }
@@ -83,21 +92,31 @@ public sealed class SectionTimeComparisonTests
             TrackGeometrySource.SessionMatched, [selected, ghost], [TrackSection.FullCircuit, Section]);
         var timeline = new ReplayTimeline(session, selected, ghost, Section, new(Options));
 
-        Assert.Equal(0, timeline.FrameAt(timeline.StartSeconds, synchronization).DeltaSeconds!.Value, 8);
-        Assert.Equal(.53, timeline.FrameAt(timeline.TimeAtProgress(.5)!.Value, synchronization).DeltaSeconds!.Value, 8);
-        Assert.Equal(timeline.TotalDeltaSeconds!.Value, timeline.FrameAt(timeline.EndSeconds, synchronization).DeltaSeconds!.Value, 8);
+        var entry = timeline.FrameAt(timeline.StartSeconds, synchronization);
+        var middle = timeline.FrameAt(timeline.TimeAtProgress(.5)!.Value, synchronization);
+        var exit = timeline.FrameAt(timeline.EndSeconds, synchronization);
+        Assert.Equal(0, entry.SectionDeltaSeconds!.Value, 8);
+        Assert.Equal(.53, middle.SectionDeltaSeconds!.Value, 8);
+        Assert.Equal(timeline.TotalDeltaSeconds!.Value, exit.SectionDeltaSeconds!.Value, 8);
+        Assert.Null(entry.LapDeltaSeconds);
+        Assert.Null(middle.LapDeltaSeconds);
+        Assert.Null(exit.LapDeltaSeconds);
         Assert.All(timeline.SectionComparison!.Points, point =>
             Assert.Equal(point.DeltaSeconds, timeline.SectionComparison.DeltaAtProgress(point.Progress)!.Value, 8));
 
         var fullLap = new ReplayTimeline(session, selected, ghost, TrackSection.FullCircuit, new(Options));
-        Assert.Null(fullLap.FrameAt(3.5, synchronization).DeltaSeconds);
+        var fullFrame = fullLap.FrameAt(3.5, synchronization);
+        Assert.Null(fullFrame.LapDeltaSeconds);
+        Assert.Null(fullFrame.SectionDeltaSeconds);
 
         var missing = new ReplayTimeline(session, selected, null, Section, new(Options));
-        Assert.Null(missing.FrameAt(missing.StartSeconds, synchronization).DeltaSeconds);
+        var missingFrame = missing.FrameAt(missing.StartSeconds, synchronization);
+        Assert.Null(missingFrame.LapDeltaSeconds);
+        Assert.Null(missingFrame.SectionDeltaSeconds);
     }
 
     [Fact]
-    public void CursorDeltaIsUnavailableWithoutContinuousSectionTraversal()
+    public void SectionDeltaIsUnavailableWithoutContinuousSectionTraversalButLapDeltaCanBeAvailable()
     {
         var selected = Lap(1, 10);
         var ghost = new TelemetryLap(2, Lap(2, 8).Samples.Where(sample => sample.Progress is <= .4 or >= .6),
@@ -105,7 +124,12 @@ public sealed class SectionTimeComparisonTests
         var session = new RecordingSession(new("test", null, "car", "track", "layout"), Circle(),
             TrackGeometrySource.SessionMatched, [selected, ghost], [TrackSection.FullCircuit, Section]);
         var timeline = new ReplayTimeline(session, selected, ghost, Section, new(Options));
-        Assert.Null(timeline.FrameAt(timeline.StartSeconds, GhostSynchronization.Distance).DeltaSeconds);
+        var entry = timeline.FrameAt(timeline.StartSeconds, GhostSynchronization.Distance);
+        Assert.Null(entry.SectionDeltaSeconds);
+        Assert.Equal(.47, entry.LapDeltaSeconds!.Value, 8);
+        var gap = timeline.FrameAt(timeline.TimeAtProgress(.5)!.Value, GhostSynchronization.Distance);
+        Assert.Null(gap.LapDeltaSeconds);
+        Assert.Null(gap.SectionDeltaSeconds);
         Assert.Null(timeline.TotalDeltaSeconds);
     }
 
@@ -126,13 +150,16 @@ public sealed class SectionTimeComparisonTests
             Assert.Same(lap, timeline.GhostLap);
             Assert.NotNull(frame.Ghost);
             Assert.Equal(frame.Selected.Progress, frame.Ghost!.Value.Progress, 8);
-            Assert.Equal(0, frame.DeltaSeconds!.Value, 8);
+            Assert.Equal(0, frame.LapDeltaSeconds!.Value, 8);
             Assert.Equal(0, timeline.TotalDeltaSeconds!.Value, 8);
             if (section.Number != 0)
             {
+                Assert.Equal(0, frame.SectionDeltaSeconds!.Value, 8);
                 Assert.NotNull(timeline.SectionComparison);
                 Assert.All(timeline.SectionComparison.Points, point => Assert.Equal(0, point.DeltaSeconds, 8));
             }
+            else
+                Assert.Null(frame.SectionDeltaSeconds);
         }
     }
 

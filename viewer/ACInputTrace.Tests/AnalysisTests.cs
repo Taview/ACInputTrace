@@ -115,10 +115,12 @@ public sealed class AnalysisTests
         var distance = replay.FrameAt(5, GhostSynchronization.Distance);
         Assert.Equal(0.5, distance.Ghost!.Value.Progress, 8);
         Assert.Equal(4, distance.Ghost.Value.TimeSeconds, 8);
-        Assert.Equal(1, distance.DeltaSeconds!.Value, 8);
+        Assert.Equal(1, distance.LapDeltaSeconds!.Value, 8);
+        Assert.Null(distance.SectionDeltaSeconds);
         var time = replay.FrameAt(5, GhostSynchronization.Time);
         Assert.Equal(5, time.Ghost!.Value.TimeSeconds, 8);
-        Assert.Equal(1, time.DeltaSeconds!.Value, 8);
+        Assert.Equal(1, time.LapDeltaSeconds!.Value, 8);
+        Assert.Null(time.SectionDeltaSeconds);
     }
 
     [Fact]

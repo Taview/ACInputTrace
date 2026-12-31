@@ -85,10 +85,10 @@ public sealed record FindingDisplay(string Title, string Value)
 public sealed record FrameReadout(
     string Speed, string GhostSpeed, string Brake, string GhostBrake, string Throttle, string GhostThrottle,
     string Steering, string Gear, string Distance, string LeftMargin, string RightMargin, string Slip,
-    string GhostSlip, string GForce, string Delta, string Time)
+    string GhostSlip, string GForce, string LapDelta, string SectionDelta, string Time)
 {
     public static FrameReadout Empty { get; } = new(UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable,
-        UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable);
+        UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable);
 
     public static FrameReadout From(ReplayFrame frame, double trackLengthMeters, double time)
     {
@@ -101,7 +101,7 @@ public sealed record FrameReadout(
             $"{frame.Margins.LeftMeters:F2} m", $"{frame.Margins.RightMeters:F2} m",
             Number(frame.Motion.SideslipDegrees, "F1", "°"), Number(frame.GhostMotion?.SideslipDegrees, "F1", "°"),
             $"{Number(frame.Motion.LongitudinalG, "F2")} / {Number(frame.Motion.LateralG, "F2")}",
-            FormatDelta(frame.DeltaSeconds), TimeSpan.FromSeconds(time).ToString(@"mm\:ss\.fff"));
+            FormatDelta(frame.LapDeltaSeconds), FormatDelta(frame.SectionDeltaSeconds), TimeSpan.FromSeconds(time).ToString(@"mm\:ss\.fff"));
     }
 
     public static string FormatDelta(double? seconds) => Number(seconds, "+0.000;-0.000;0.000", " s");

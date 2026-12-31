@@ -7,7 +7,7 @@ public enum GhostSynchronization { Distance, Time }
 
 public readonly record struct ReplayFrame(
     TelemetrySample Selected, TelemetrySample? Ghost, MotionState Motion, MotionState? GhostMotion,
-    CorridorMargins Margins, double? DeltaSeconds);
+    CorridorMargins Margins, double? LapDeltaSeconds, double? SectionDeltaSeconds);
 
 /// <summary>Immutable lap selection and frame sampling. UI controls the playback clock.</summary>
 public sealed class ReplayTimeline
@@ -105,16 +105,24 @@ public sealed class ReplayTimeline
             }
         }
 
-        double? delta = SectionComparison?.DeltaAtProgress(selected.Progress);
-        if (Section.Number == 0 && GhostLap is { Result.IsComplete: true } comparison && SelectedLap.Result.IsComplete &&
-            SelectedLap.TryAtProgress(selected.Progress, out var selectedAtDistance) &&
-            comparison.TryAtProgress(selected.Progress, out var ghostAtDistance))
-            delta = selectedAtDistance.LapTimeSeconds - ghostAtDistance.LapTimeSeconds;
+        double? lapDelta = null;
+        if (GhostLap is { Result.IsComplete: true } comparison && SelectedLap.Result.IsComplete &&
+            TryAtProgress(SelectedLap, selectedTraversal, selected.Progress, out var selectedAtDistance) &&
+            TryAtProgress(comparison, ghostTraversal, selected.Progress, out var ghostAtDistance))
+        {
+            // Extend the entry lap clock through a verified successor for sections crossing start/finish.
+            lapDelta = Section.WrapsStartFinish
+                ? (selectedAtDistance.TimeSeconds + SelectedLap.Samples[0].LapTimeSeconds) -
+                    (ghostAtDistance.TimeSeconds + comparison.Samples[0].LapTimeSeconds)
+                : selectedAtDistance.LapTimeSeconds - ghostAtDistance.LapTimeSeconds;
+        }
+
+        var sectionDelta = SectionComparison?.DeltaAtProgress(selected.Progress);
 
         return new(selected, ghost, selectedTraversal?.AnalyzeMotion(motion, selected) ?? motion.Analyze(SelectedLap, selected),
             ghost is { } sample && GhostLap is { } lap
                 ? ghostTraversal?.AnalyzeMotion(motion, sample) ?? motion.Analyze(lap, sample) : null,
-            Session.Track.Margins(selected), delta);
+            Session.Track.Margins(selected), lapDelta, sectionDelta);
     }
 
     public double? SideslipDegrees(TelemetrySample sample) => motion.SideslipDegrees(sample);
