@@ -63,7 +63,7 @@
                              ItemContainerStyle="{StaticResource ChoiceItem}"
                              Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
-                            <DataTemplate><TextBlock Text="{Binding SelectorLabel}" ToolTip="{Binding Description}" AutomationProperties.Name="{Binding Name}"/></DataTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Name}" ToolTip="{Binding Description}" AutomationProperties.Name="{Binding Name}"/></DataTemplate>
                         </ListBox.ItemTemplate>
                         <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
                     </ListBox>
@@ -128,7 +128,6 @@
                                 </WrapPanel>
                                 <Grid>
                                     <render:TrackMap x:Name="Map" Timeline="{Binding Replay.Timeline}" Frame="{Binding Replay.Frame}"
-                                                     SectionLabels="{Binding SectionLabels}"
                                                      Zoom="{Binding Replay.MapZoom, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                      RotationDegrees="{Binding Replay.MapRotationDegrees}"
                                                      Follow="{Binding Replay.FollowCar, Mode=TwoWay}"

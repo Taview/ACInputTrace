@@ -5,15 +5,15 @@ public sealed record SectionPeak(int Number, double Progress, double SignedAngle
 
 /// <summary>A measurable track interval. Number zero is the full circuit; other numbers are section ordinals,
 /// not official turn numbers. A configured section can contain zero or many curvature peaks.</summary>
-public sealed record TrackSection(int Number, double EntryProgress, double ExitProgress, string? Name, IReadOnlyList<SectionPeak> Peaks)
+public sealed record TrackSection(int Number, double EntryProgress, double ExitProgress, string Name, IReadOnlyList<SectionPeak> Peaks)
 {
     public TrackSection(int number, double entryProgress, double exitProgress, double? curvaturePeakProgress, double signedAngleDegrees)
-        : this(number, entryProgress, exitProgress, null, curvaturePeakProgress is { } progress
+        : this(number, entryProgress, exitProgress, FormattableString.Invariant($"S{number}"), curvaturePeakProgress is { } progress
             ? Array.AsReadOnly(new[] { new SectionPeak(1, progress, signedAngleDegrees) }) : [])
     {
     }
 
-    public static TrackSection FullCircuit { get; } = new(0, 0, 1, null, []);
+    public static TrackSection FullCircuit { get; } = new(0, 0, 1, string.Empty, []);
 
     // Single-peak conveniences used by the curvature detector and fallback grouping only.
     public double? CurvaturePeakProgress => Peaks.Count == 1 ? Peaks[0].Progress : null;

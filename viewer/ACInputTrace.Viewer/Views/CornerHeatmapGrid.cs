@@ -64,6 +64,7 @@ public sealed class CornerHeatmapGrid : DataGrid
                 Columns.Add(new DataGridTextColumn
                 {
                     Header = column.Name,
+                    HeaderTemplate = (DataTemplate)FindResource("SectionHeaderTemplate"),
                     Binding = new Binding($"{path}.{nameof(HeatmapCell.Label)}"),
                     SortMemberPath = $"{path}.{nameof(HeatmapCell.LossSeconds)}",
                     CellStyle = cellStyle,
@@ -71,13 +72,6 @@ public sealed class CornerHeatmapGrid : DataGrid
                 });
             }
             FrozenColumnCount = 2;
-            foreach (var span in heatmap.SectionHeaders)
-            {
-                var minimum = HeatmapSectionHeaders.CaptionMinimumColumnWidth(this, span);
-                if (minimum <= MinColumnWidth) continue;
-                for (var index = span.StartColumn; index < span.StartColumn + span.ColumnCount; index++)
-                    Columns[FrozenColumnCount + index].MinWidth = minimum;
-            }
             ItemsSource = heatmap.Rows;
         }
         finally { suppressReview = false; }

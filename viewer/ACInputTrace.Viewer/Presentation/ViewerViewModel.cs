@@ -65,9 +65,8 @@ public sealed class ViewerViewModel : ObservableObject
     public IReadOnlyList<LapChoice> LapChoices { get; private set; } = [];
     public IReadOnlyList<GhostChoice> GhostChoices { get; private set; } = [];
     public IReadOnlyList<TrackSection> Sections { get; private set; } = [];
-    public SectionDisplay SectionLabels { get; private set; } = SectionDisplay.Empty;
-    public IReadOnlyList<SectionChoice> SectionChoices => SectionLabels.Choices;
-    public SectionChoice SelectedSectionLabel => SectionLabels.For(section);
+    public IReadOnlyList<SectionChoice> SectionChoices { get; private set; } = [];
+    public SectionChoice SelectedSectionLabel => new(section);
     public SessionOverviewDisplay? Overview { get; private set; }
     public IReadOnlyList<CornerPriority> CornerPriorities { get; private set; } = [];
     public string HeatmapLegend => CornerHeatmapScale.Legend;
@@ -90,10 +89,8 @@ public sealed class ViewerViewModel : ObservableObject
         session.Laps.Count, session.Laps.Count(lap => lap.Result.IsReferenceEligible),
         session.BestLap is { } best ? string.Format(UiText.BestLapFormat, best.Number, best.Result.Time.ToString(@"mm\:ss\.fff")) : UiText.NoVerifiedBestLap,
         session.GeometrySource == TrackGeometrySource.SessionMatched ? UiText.SessionMatchedGeometry : UiText.LegacyManualGeometry)
-        + (session.SimulatorSections is not null
-            ? string.Format(UiText.SectionPeakSummaryFormat, session.Sections.Count(section => section.Number != 0),
-                session.Sections.Sum(section => section.Peaks.Count))
-            : string.Format(UiText.FallbackSectionSummary, session.Sections.Count(section => section.Number != 0)));
+        + string.Format(UiText.SectionPeakSummaryFormat, session.Sections.Count(section => section.Number != 0),
+            session.Sections.Sum(section => section.Peaks.Count));
     public RecordingSession? SelectedSession
     {
         get => session;
@@ -103,8 +100,8 @@ public sealed class ViewerViewModel : ObservableObject
             changingSession = true;
             session = value;
             sessionAnalysis = sessionAnalyses.GetValueOrDefault(value);
-            SectionLabels = new(value.Sections);
-            Overview = sessionAnalysis is { } report ? new(report, SectionLabels) : null;
+            SectionChoices = value.Sections.Select(section => new SectionChoice(section)).ToArray();
+            Overview = sessionAnalysis is { } report ? new(report) : null;
             LapChoices = value.Laps.OrderBy(lap => lap.Number).Select(lap => new LapChoice(lap)).ToArray();
             ghostCandidates = ghostSelector.FindCandidates(value, Sessions);
             GhostChoices = ghostCandidates
@@ -128,7 +125,6 @@ public sealed class ViewerViewModel : ObservableObject
             OnPropertyChanged(nameof(LapChoices));
             OnPropertyChanged(nameof(GhostChoices));
             OnPropertyChanged(nameof(Sections));
-            OnPropertyChanged(nameof(SectionLabels));
             OnPropertyChanged(nameof(SectionChoices));
             OnPropertyChanged(nameof(SelectedLap));
             OnPropertyChanged(nameof(SelectedGhost));

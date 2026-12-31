@@ -1,4 +1,3 @@
-using ACInputTrace.Viewer.Presentation;
 using ACInputTrace.Viewer.Resources;
 using CommunityToolkit.Mvvm.Input;
 using System.Windows;
@@ -33,8 +32,6 @@ public sealed class TrackMap : LayeredDrawingSurface
 
     public static readonly DependencyProperty TimelineProperty = DependencyProperty.Register(nameof(Timeline), typeof(ReplayTimeline),
         typeof(TrackMap), new PropertyMetadata(null, (owner, args) => ((TrackMap)owner).TimelineChanged((ReplayTimeline?)args.OldValue)));
-    public static readonly DependencyProperty SectionLabelsProperty = DependencyProperty.Register(nameof(SectionLabels), typeof(SectionDisplay),
-        typeof(TrackMap), new PropertyMetadata(SectionDisplay.Empty, (owner, _) => ((TrackMap)owner).LabelsChanged()));
     public static readonly DependencyProperty FrameProperty = DependencyProperty.Register(nameof(Frame), typeof(ReplayFrame?),
         typeof(TrackMap), new PropertyMetadata(null, (owner, _) => ((TrackMap)owner).RenderFrame()));
     public static readonly DependencyProperty ZoomProperty = DependencyProperty.Register(nameof(Zoom), typeof(double),
@@ -52,7 +49,6 @@ public sealed class TrackMap : LayeredDrawingSurface
         typeof(TrackMap), new PropertyMetadata(false, (owner, _) => ((TrackMap)owner).DrawScene()));
 
     public ReplayTimeline? Timeline { get => (ReplayTimeline?)GetValue(TimelineProperty); set => SetValue(TimelineProperty, value); }
-    public SectionDisplay SectionLabels { get => (SectionDisplay)GetValue(SectionLabelsProperty); set => SetValue(SectionLabelsProperty, value); }
     public ReplayFrame? Frame { get => (ReplayFrame?)GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public double Zoom { get => (double)GetValue(ZoomProperty); set => SetValue(ZoomProperty, value); }
     public double RotationDegrees { get => (double)GetValue(RotationDegreesProperty); set => SetValue(RotationDegreesProperty, value); }
@@ -99,13 +95,6 @@ public sealed class TrackMap : LayeredDrawingSurface
             Fit();
         else
             DrawScene();
-    }
-
-    private void LabelsChanged()
-    {
-        if (Timeline is not { } timeline) return;
-        RebuildLabels(timeline);
-        RenderFrame();
     }
 
     private void RotationChanged()
@@ -240,9 +229,9 @@ public sealed class TrackMap : LayeredDrawingSurface
         if (timeline.Section.Number == 0)
         {
             mapLabels.Add((track.Points[0].Center, RenderPalette.FormatText(UiText.StartFinish, labelPixelsPerDip)));
-            foreach (var (section, name) in SectionLabels.CircuitLabels(timeline.Session.Sections))
+            foreach (var section in timeline.Session.Sections.Where(section => section.Number != 0))
                 mapLabels.Add((track.AtProgress(section.ProgressAtDistance(section.LengthProgress / 2)).Center,
-                    RenderPalette.FormatText(name, labelPixelsPerDip)));
+                    RenderPalette.FormatText(section.Name, labelPixelsPerDip)));
         }
         else
         {

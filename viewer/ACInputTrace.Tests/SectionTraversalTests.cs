@@ -82,8 +82,8 @@ public sealed class SectionTraversalTests
         var first = RecordedLap(1, 100, 10);
         var second = RecordedLap(2, 110, 10);
         var third = RecordedLap(3, 120, 10);
-        TrackSection head = new(1, 0, .1, null, []);
-        TrackSection tail = new(2, .9, 1, null, []);
+        TrackSection head = new(1, 0, .1, "Head", []);
+        TrackSection tail = new(2, .9, 1, "Tail", []);
         var session = Session([first, second, third], [head, tail]);
         var analyzer = new SectionAnalyzer(Options);
         Assert.Equal(1, analyzer.Measure(second, head, session)!.DurationSeconds, 8);

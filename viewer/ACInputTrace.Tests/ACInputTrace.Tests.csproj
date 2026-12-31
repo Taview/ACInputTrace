@@ -10,8 +10,7 @@
     <ProjectReference Include="../ACInputTrace.Core/ACInputTrace.Core.csproj" />
     <Compile Include="../ACInputTrace.Viewer/Presentation/DisplayValues.cs" Link="Presentation/DisplayValues.cs" />
     <Compile Include="../ACInputTrace.Viewer/Presentation/SessionOverviewDisplay.cs" Link="Presentation/SessionOverviewDisplay.cs" />
-    <Compile Include="../ACInputTrace.Viewer/Presentation/SectionHeaderSpan.cs" Link="Presentation/SectionHeaderSpan.cs" />
-    <Compile Include="../ACInputTrace.Viewer/Presentation/SectionDisplay.cs" Link="Presentation/SectionDisplay.cs" />
+    <Compile Include="../ACInputTrace.Viewer/Presentation/SectionChoice.cs" Link="Presentation/SectionChoice.cs" />
     <Compile Include="../ACInputTrace.Viewer/Resources/UiText.cs" Link="Resources/UiText.cs" />
     <EmbeddedResource Include="../ACInputTrace.Viewer/Resources/UiText.resx" Link="Resources/UiText.resx"
                       LogicalName="ACInputTrace.Viewer.Resources.UiText.resources" />

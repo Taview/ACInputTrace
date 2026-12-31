@@ -163,11 +163,8 @@ public static class UiText
     public static string SectionTotalVsGhost => Get(nameof(SectionTotalVsGhost));
     public static string LapTotalVsGhost => Get(nameof(LapTotalVsGhost));
     public static string SectionDeltaTrace => Get(nameof(SectionDeltaTrace));
-    public static string NamedSectionFormat => Get(nameof(NamedSectionFormat));
-    public static string SectionNumberFormat => Get(nameof(SectionNumberFormat));
     public static string SectionDescription => Get(nameof(SectionDescription));
     public static string PeakNumberFormat => Get(nameof(PeakNumberFormat));
-    public static string FallbackSectionSummary => Get(nameof(FallbackSectionSummary));
     public static string SectionSpeedComparison => Get(nameof(SectionSpeedComparison));
     public static string SectionBrakeComparison => Get(nameof(SectionBrakeComparison));
     public static string PeakBreakdown => Get(nameof(PeakBreakdown));

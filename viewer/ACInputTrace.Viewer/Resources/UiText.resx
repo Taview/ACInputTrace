@@ -369,7 +369,7 @@
     <value>{0} recorded · {1} valid completed · {2} · {3}</value>
   </data>
   <data name="SectionPeakSummaryFormat" xml:space="preserve">
-    <value> · {0} configured sections · {1} assigned curvature peaks</value>
+    <value> · {0} sections · {1} curvature peaks</value>
   </data>
   <data name="SettingsReadFailed" xml:space="preserve">
     <value>Could not read saved viewer settings. Select a telemetry folder.</value>
@@ -473,20 +473,11 @@
   <data name="MapOrientationSaved" xml:space="preserve">
     <value>Orientation saved</value>
   </data>
-  <data name="NamedSectionFormat" xml:space="preserve">
-    <value>{0} · {1}</value>
-  </data>
-  <data name="SectionNumberFormat" xml:space="preserve">
-    <value>S{0}</value>
-  </data>
   <data name="SectionDescription" xml:space="preserve">
     <value>{0} · {1} curvature peak(s)</value>
   </data>
   <data name="PeakNumberFormat" xml:space="preserve">
     <value>Peak {0}</value>
-  </data>
-  <data name="FallbackSectionSummary" xml:space="preserve">
-    <value> · {0} calculated fallback sections</value>
   </data>
   <data name="SectionSpeedComparison" xml:space="preserve">
     <value>Min speed {0} km/h · exit speed {1} km/h</value>
