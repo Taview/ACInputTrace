@@ -508,12 +508,12 @@
                 </Setter>
             </Style>
             <Style x:Key="ChoiceList" TargetType="ListBox">
-                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="OverridesDefaultStyle" Value="True"/>
+                <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
                 <Setter Property="BorderThickness" Value="0"/>
                 <Setter Property="Padding" Value="0"/>
+                <Setter Property="KeyboardNavigation.TabNavigation" Value="Once"/>
                 <Setter Property="ItemContainerStyle" Value="{StaticResource ChoiceItem}"/>
-                <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
-                <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
                 <Setter Property="ItemsPanel">
                     <Setter.Value>
                         <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -521,19 +521,12 @@
                 </Setter>
                 <Setter Property="Template">
                     <Setter.Value>
-                        <!-- The system ListBox template paints a light container surface when its parent is disabled.
-                             Keep the selector surface transparent in every state, independently of its items. -->
+                        <!-- These rows wrap in the available width; no scroll host or system chrome is needed. -->
                         <ControlTemplate TargetType="ListBox">
                             <Border x:Name="ChoiceListSurface" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                                    SnapsToDevicePixels="True">
-                                <ScrollViewer x:Name="PART_ScrollViewer" Background="Transparent" Focusable="False"
-                                              Padding="{TemplateBinding Padding}"
-                                              HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
-                                              VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
-                                              CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}">
-                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
-                                </ScrollViewer>
+                                    Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
                             </Border>
                         </ControlTemplate>
                     </Setter.Value>

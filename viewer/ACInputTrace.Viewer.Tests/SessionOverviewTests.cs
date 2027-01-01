@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Globalization;
 using ACInputTrace.Viewer.Views;
 using ACInputTrace.Viewer.Presentation;
@@ -29,22 +30,28 @@ public sealed class SessionOverviewTests
                 var window = new MainWindow();
                 Assert.NotNull(window.Icon);
                 Assert.True(window.Icon.Width > 0 && window.Icon.Height > 0);
+                var windowSurface = Assert.IsType<Border>(window.FindName("WindowSurface"));
+                Assert.Equal(app.FindResource("BackgroundBrush"), window.Background);
+                Assert.Equal(window.Background, windowSurface.Background);
+
                 var selectors = Assert.IsType<Border>(window.FindName("SessionSelectors"));
-                // Exercise the inherited loading state, not just the item style. Both selector
-                // containers must keep their transparent surfaces before, during and after loading.
+                var choiceLists = new[] { "LapSelector", "SectionSelector" }
+                    .Select(name => Assert.IsType<ListBox>(window.FindName(name))).ToArray();
+                var panelBrush = Assert.IsType<SolidColorBrush>(app.FindResource("PanelBrush"));
+                foreach (var selector in choiceLists)
+                    selector.ItemsSource = new[] { new { ShortLabel = "L1", Name = "S1", Description = "" } };
+
+                // Verify actual rendered unused space, even with items and an inherited loading lock.
                 foreach (var enabled in new[] { true, false, true })
                 {
                     selectors.SetCurrentValue(UIElement.IsEnabledProperty, enabled);
-                    foreach (var name in new[] { "LapSelector", "SectionSelector" })
+                    foreach (var selector in choiceLists)
                     {
-                        var selector = Assert.IsType<ListBox>(window.FindName(name));
                         Assert.Equal(enabled, selector.IsEnabled);
                         selector.ApplyTemplate();
                         var surface = Assert.IsType<Border>(selector.Template.FindName("ChoiceListSurface", selector));
-                        Assert.Equal(Colors.Transparent, Assert.IsType<SolidColorBrush>(surface.Background).Color);
-                        var scrollViewer = Assert.IsType<ScrollViewer>(selector.Template.FindName("PART_ScrollViewer", selector));
-                        Assert.Equal(Colors.Transparent, Assert.IsType<SolidColorBrush>(scrollViewer.Background).Color);
-                        Assert.Equal(ScrollBarVisibility.Disabled, scrollViewer.HorizontalScrollBarVisibility);
+                        Assert.Equal(panelBrush, surface.Background);
+                        AssertSelectorSurfaceRendered(selector, panelBrush.Color);
                     }
                 }
                 foreach (var name in new[] { "PeakComparisonGrid", "SectionComparisonGrid" })
@@ -93,4 +100,21 @@ public sealed class SessionOverviewTests
         thread.Start();
         return completion.Task;
     }
+
+    private static void AssertSelectorSurfaceRendered(ListBox selector, Color expected)
+    {
+        const int width = 400;
+        const int height = 60;
+        selector.Measure(new Size(width, height));
+        selector.Arrange(new Rect(0, 0, width, height));
+        selector.UpdateLayout();
+        Assert.NotNull(selector.ItemContainerGenerator.ContainerFromIndex(0));
+
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(selector);
+        var pixel = new byte[4];
+        bitmap.CopyPixels(new Int32Rect(width - 2, height / 2, 1, 1), pixel, 4, 0);
+        Assert.Equal(new[] { expected.B, expected.G, expected.R, expected.A }, pixel);
+    }
+
 }

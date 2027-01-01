@@ -7,304 +7,307 @@
         xmlns:views="clr-namespace:ACInputTrace.Viewer.Views"
         Title="{x:Static resources:UiText.ACInputTraceTelemetryViewer}" Width="1450" Height="960" MinWidth="1000" MinHeight="700"
         Icon="pack://application:,,,/ACInputTrace.Viewer;component/Resources/ACInputTrace.ico"
-        WindowStartupLocation="CenterScreen" Style="{StaticResource {x:Type Window}}">
-    <Grid Margin="14">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+        WindowStartupLocation="CenterScreen" Style="{StaticResource {x:Type Window}}"
+        Background="{StaticResource BackgroundBrush}">
+    <Border x:Name="WindowSurface" Background="{StaticResource BackgroundBrush}" Padding="14">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-        <DockPanel Margin="0,0,0,12">
-            <Button DockPanel.Dock="Right" Content="{x:Static resources:UiText.OpenTelemetryFolder}" Command="{Binding Import.OpenFolderCommand}"
-                    Background="{StaticResource PrimaryButtonBrush}" Padding="16,9"/>
-            <Button DockPanel.Dock="Right" Content="{x:Static resources:UiText.ImportDialogTitle}" Command="{Binding Import.ShowDetailsCommand}"/>
-            <StackPanel>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{x:Static resources:UiText.ACInputTrace}" FontSize="26" FontWeight="SemiBold"/>
-                    <TextBlock Text="{x:Static presentation:ViewerBuildInfo.DisplayVersion}"
-                               ToolTip="{x:Static presentation:ViewerBuildInfo.FullVersion}"
-                               Style="{StaticResource MutedText}" Margin="12,0,0,0" VerticalAlignment="Center"/>
-                </StackPanel>
-                <TextBlock Text="{Binding Import.Status}" Style="{StaticResource MutedText}"/>
-            </StackPanel>
-        </DockPanel>
-
-        <Border x:Name="SessionSelectors" Grid.Row="1" IsEnabled="{Binding Import.CanSelect}" Style="{StaticResource Panel}" Padding="10" Margin="0,0,0,10">
-            <StackPanel>
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Left" Text="{x:Static resources:UiText.Session}" VerticalAlignment="Center" Margin="4,0,8,0"/>
-                    <ComboBox ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}"
-                              DisplayMemberPath="Identity.DisplayName" MinWidth="300" MaxWidth="850" HorizontalAlignment="Left"/>
-                </DockPanel>
-                <DockPanel Margin="4,7,0,5">
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding GhostSummary}" Foreground="{StaticResource GhostBrush}"
-                               MaxWidth="440" TextWrapping="Wrap" Margin="12,0,0,0"/>
-                    <TextBlock Text="{Binding SessionSummary}" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
-                </DockPanel>
-                <DockPanel Margin="0,2">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="{x:Static resources:UiText.Ghost}" VerticalAlignment="Center"/>
-                        <ComboBox ItemsSource="{Binding GhostChoices}" SelectedItem="{Binding SelectedGhost}"
-                                  DisplayMemberPath="Label" MinWidth="165" MaxWidth="390" ToolTip="{Binding GhostSummary}"/>
-                        <TextBlock Text="{x:Static resources:UiText.Synchronization}" VerticalAlignment="Center"/>
-                        <ComboBox ItemsSource="{Binding Replay.SynchronizationModes}" SelectedItem="{Binding Replay.Synchronization}" MinWidth="90"/>
+            <DockPanel Margin="0,0,0,12">
+                <Button DockPanel.Dock="Right" Content="{x:Static resources:UiText.OpenTelemetryFolder}" Command="{Binding Import.OpenFolderCommand}"
+                        Background="{StaticResource PrimaryButtonBrush}" Padding="16,9"/>
+                <Button DockPanel.Dock="Right" Content="{x:Static resources:UiText.ImportDialogTitle}" Command="{Binding Import.ShowDetailsCommand}"/>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{x:Static resources:UiText.ACInputTrace}" FontSize="26" FontWeight="SemiBold"/>
+                        <TextBlock Text="{x:Static presentation:ViewerBuildInfo.DisplayVersion}"
+                                   ToolTip="{x:Static presentation:ViewerBuildInfo.FullVersion}"
+                                   Style="{StaticResource MutedText}" Margin="12,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <TextBlock DockPanel.Dock="Left" Text="{x:Static resources:UiText.Lap}" Margin="4,0,8,0" VerticalAlignment="Center"/>
-                    <ListBox x:Name="LapSelector" Style="{StaticResource ChoiceList}"
-                             ItemsSource="{Binding LapChoices}" SelectedItem="{Binding SelectedLap}" DisplayMemberPath="ShortLabel"/>
-                </DockPanel>
-                <DockPanel Margin="0,2">
-                    <TextBlock DockPanel.Dock="Left" Text="{x:Static resources:UiText.Section}" Margin="4,0,8,0" VerticalAlignment="Center"/>
-                    <ListBox x:Name="SectionSelector" Style="{StaticResource ChoiceList}"
-                             ItemsSource="{Binding SectionChoices}" SelectedValuePath="Section" SelectedValue="{Binding SelectedSection, Mode=TwoWay}">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate><TextBlock Text="{Binding Name}" ToolTip="{Binding Description}" AutomationProperties.Name="{Binding Name}"/></DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </DockPanel>
-            </StackPanel>
-        </Border>
+                    <TextBlock Text="{Binding Import.Status}" Style="{StaticResource MutedText}"/>
+                </StackPanel>
+            </DockPanel>
 
-        <TabControl Grid.Row="2" IsEnabled="{Binding Import.CanSelect}" SelectedIndex="{Binding WorkspaceTabIndex, Mode=TwoWay}">
-            <TabItem Header="{x:Static resources:UiText.SessionOverview}">
-                <views:SessionOverview/>
-            </TabItem>
-            <TabItem Header="{x:Static resources:UiText.LapReplay}" IsEnabled="{Binding Replay.HasSession}">
-                <Grid IsEnabled="{Binding Replay.HasSession}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" MinWidth="500"/>
-                        <ColumnDefinition Width="8"/>
-                        <ColumnDefinition Width="304" MinWidth="270"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="3*" MinHeight="240"/>
-                        <RowDefinition Height="8"/>
-                        <RowDefinition Height="2*" MinHeight="170"/>
-                    </Grid.RowDefinitions>
+            <Border x:Name="SessionSelectors" Grid.Row="1" IsEnabled="{Binding Import.CanSelect}" Style="{StaticResource Panel}" Padding="10" Margin="0,0,0,10">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="{x:Static resources:UiText.Session}" VerticalAlignment="Center" Margin="4,0,8,0"/>
+                        <ComboBox ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}"
+                                  DisplayMemberPath="Identity.DisplayName" MinWidth="300" MaxWidth="850" HorizontalAlignment="Left"/>
+                    </DockPanel>
+                    <DockPanel Margin="4,7,0,5">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding GhostSummary}" Foreground="{StaticResource GhostBrush}"
+                                   MaxWidth="440" TextWrapping="Wrap" Margin="12,0,0,0"/>
+                        <TextBlock Text="{Binding SessionSummary}" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <DockPanel Margin="0,2">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Static resources:UiText.Ghost}" VerticalAlignment="Center"/>
+                            <ComboBox ItemsSource="{Binding GhostChoices}" SelectedItem="{Binding SelectedGhost}"
+                                      DisplayMemberPath="Label" MinWidth="165" MaxWidth="390" ToolTip="{Binding GhostSummary}"/>
+                            <TextBlock Text="{x:Static resources:UiText.Synchronization}" VerticalAlignment="Center"/>
+                            <ComboBox ItemsSource="{Binding Replay.SynchronizationModes}" SelectedItem="{Binding Replay.Synchronization}" MinWidth="90"/>
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="{x:Static resources:UiText.Lap}" Margin="4,0,8,0" VerticalAlignment="Center"/>
+                        <ListBox x:Name="LapSelector" Style="{StaticResource ChoiceList}"
+                                 ItemsSource="{Binding LapChoices}" SelectedItem="{Binding SelectedLap}" DisplayMemberPath="ShortLabel"/>
+                    </DockPanel>
+                    <DockPanel Margin="0,2">
+                        <TextBlock DockPanel.Dock="Left" Text="{x:Static resources:UiText.Section}" Margin="4,0,8,0" VerticalAlignment="Center"/>
+                        <ListBox x:Name="SectionSelector" Style="{StaticResource ChoiceList}"
+                                 ItemsSource="{Binding SectionChoices}" SelectedValuePath="Section" SelectedValue="{Binding SelectedSection, Mode=TwoWay}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate><TextBlock Text="{Binding Name}" ToolTip="{Binding Description}" AutomationProperties.Name="{Binding Name}"/></DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
 
-                    <Grid Grid.Row="0">
+            <TabControl Grid.Row="2" IsEnabled="{Binding Import.CanSelect}" SelectedIndex="{Binding WorkspaceTabIndex, Mode=TwoWay}">
+                <TabItem Header="{x:Static resources:UiText.SessionOverview}">
+                    <views:SessionOverview/>
+                </TabItem>
+                <TabItem Header="{x:Static resources:UiText.LapReplay}" IsEnabled="{Binding Replay.HasSession}">
+                    <Grid IsEnabled="{Binding Replay.HasSession}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MinWidth="500"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="304" MinWidth="270"/>
+                        </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="3*" MinHeight="240"/>
+                            <RowDefinition Height="8"/>
+                            <RowDefinition Height="2*" MinHeight="170"/>
                         </Grid.RowDefinitions>
 
-                        <Border Grid.Row="0" Style="{StaticResource Panel}">
-                            <DockPanel>
-                                <WrapPanel DockPanel.Dock="Top" Margin="10,8">
-                                    <TextBlock Text="{Binding SelectedSectionLabel.Name}" ToolTip="{Binding SelectedSectionLabel.Description}" FontWeight="SemiBold" MinWidth="90" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{x:Static resources:UiText.Zoom}" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
-                                    <Slider Minimum="{x:Static render:TrackMap.MinimumZoom}" Maximum="{x:Static render:TrackMap.MaximumZoom}"
-                                            Value="{Binding Replay.MapZoom, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="105" Margin="6,0" VerticalAlignment="Center"/>
-                                    <CheckBox Content="{x:Static resources:UiText.Follow}" IsChecked="{Binding Replay.FollowCar, Mode=TwoWay}"/>
-                                    <CheckBox Content="{x:Static resources:UiText.AllLines}" IsChecked="{Binding Replay.ShowAllLines, Mode=TwoWay}"/>
-                                    <CheckBox Content="{x:Static resources:UiText.AISpline}" IsChecked="{Binding Replay.ShowSpline, Mode=TwoWay}"/>
-                                    <CheckBox Content="{x:Static resources:UiText.Vectors}" IsChecked="{Binding Replay.ShowVectors, Mode=TwoWay}"/>
-                                    <Button Content="{Binding Replay.PeakText}" IsEnabled="{Binding Replay.CanSeekPeak}" Command="{Binding Replay.SeekPeakCommand}" Margin="7,0,5,0"/>
-                                    <Button Content="{x:Static resources:UiText.Fit}" Command="{Binding FitCommand, ElementName=Map}"/>
-                                    <TextBlock Text="{x:Static resources:UiText.Rotation}" Style="{StaticResource MutedText}" Margin="12,0,0,0" VerticalAlignment="Center"/>
-                                    <Button Content="{x:Static resources:UiText.RotateMapCounterclockwise}" Command="{Binding Replay.RotateMapCounterclockwiseCommand}" IsEnabled="{Binding Replay.HasSession}" Margin="6,0,0,0"/>
-                                    <Slider Minimum="{x:Static presentation:ReplayViewModel.MinimumMapRotation}" Maximum="{x:Static presentation:ReplayViewModel.MaximumMapRotation}"
-                                            TickFrequency="1" IsSnapToTickEnabled="True"
-                                            Value="{Binding Replay.MapRotationDegrees, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="105" Margin="6,0" VerticalAlignment="Center"
-                                            IsEnabled="{Binding Replay.HasSession}"/>
-                                    <TextBlock Text="{Binding Replay.MapRotationDegrees, StringFormat={}{0:0}°}" MinWidth="38" VerticalAlignment="Center"/>
-                                    <Button Content="{x:Static resources:UiText.RotateMapClockwise}" Command="{Binding Replay.RotateMapClockwiseCommand}" IsEnabled="{Binding Replay.HasSession}"/>
-                                    <Button Content="{x:Static resources:UiText.ResetRotation}" Command="{Binding Replay.ResetMapOrientationCommand}" IsEnabled="{Binding Replay.HasSession}" Margin="4,0"/>
-                                    <Button Content="{x:Static resources:UiText.SaveOrientation}" Command="{Binding Replay.SaveMapOrientationCommand}"/>
-                                    <TextBlock Text="{Binding Replay.MapOrientationStatus}" Style="{StaticResource MutedText}" Margin="6,0" VerticalAlignment="Center"/>
-                                </WrapPanel>
-                                <WrapPanel DockPanel.Dock="Bottom" Margin="10,6">
-                                    <TextBlock Text="{x:Static resources:UiText.AiBoundariesLegend}" Foreground="{StaticResource BoundaryBrush}" Margin="0,0,12,0"/>
-                                    <TextBlock Text="{x:Static resources:UiText.SelectedLapLegend}" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0"/>
-                                    <TextBlock Text="{x:Static resources:UiText.GhostLegend}" Foreground="{StaticResource GhostBrush}" Margin="0,0,12,0"/>
-                                    <TextBlock Text="{x:Static resources:UiText.HeadingLegend}" Foreground="{StaticResource HeadingBrush}" Margin="0,0,12,0"/>
-                                    <TextBlock Text="{x:Static resources:UiText.VelocityLegend}" Foreground="{StaticResource ThrottleBrush}"/>
-                                </WrapPanel>
-                                <Grid>
-                                    <render:TrackMap x:Name="Map" Timeline="{Binding Replay.Timeline}" Frame="{Binding Replay.Frame}"
-                                                     Zoom="{Binding Replay.MapZoom, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                     RotationDegrees="{Binding Replay.MapRotationDegrees}"
-                                                     Follow="{Binding Replay.FollowCar, Mode=TwoWay}"
-                                                     ShowAllLines="{Binding Replay.ShowAllLines}"
-                                                     ShowSpline="{Binding Replay.ShowSpline}"
-                                                     ShowVectors="{Binding Replay.ShowVectors}" SeekCommand="{Binding Replay.SeekProgressCommand}"/>
-                                    <TextBlock Text="{x:Static resources:UiText.OpenFolderEmptyState}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                <Style.Triggers><DataTrigger Binding="{Binding Replay.HasSession}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </Grid>
-                            </DockPanel>
-                        </Border>
+                        <Grid Grid.Row="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
 
-                        <Border Grid.Row="1" IsEnabled="{Binding Import.CanSelect}" Style="{StaticResource Panel}" Margin="0,8,0,0" Padding="10">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,5">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="84"/><ColumnDefinition Width="*"/><ColumnDefinition Width="84"/></Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Replay.Readout.Time}" VerticalAlignment="Center" FontFamily="Consolas"/>
-                                    <Slider Grid.Column="1" Minimum="{Binding Replay.RangeStartSeconds}" Maximum="{Binding Replay.RangeEndSeconds}"
-                                            Value="{Binding Replay.PositionSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" SmallChange="0.02"
-                                            IsMoveToPointEnabled="True"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding Replay.RangeEnd}" HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="Consolas"/>
-                                </Grid>
+                            <Border Grid.Row="0" Style="{StaticResource Panel}">
                                 <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" Text="{x:Static resources:UiText.ReplayInteractionHint}"
-                                               Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button Content="|◀" Command="{Binding Replay.RestartCommand}" ToolTip="{x:Static resources:UiText.StartOfSection}"/>
-                                        <Button Content="‹" Command="{Binding Replay.PreviousSampleCommand}" ToolTip="{x:Static resources:UiText.PreviousRecordedSample}"/>
-                                        <Button Content="{Binding Replay.PlayText}" Command="{Binding Replay.TogglePlaybackCommand}" IsEnabled="{Binding Replay.CanPlay}" MinWidth="88" Background="{StaticResource PrimaryButtonBrush}"/>
-                                        <Button Content="›" Command="{Binding Replay.NextSampleCommand}" ToolTip="{x:Static resources:UiText.NextRecordedSample}"/>
-                                        <TextBlock Text="{x:Static resources:UiText.Rate}" VerticalAlignment="Center" Margin="6,0"/>
-                                        <ComboBox ItemsSource="{Binding Replay.Rates}" SelectedItem="{Binding Replay.PlaybackRate}" Width="65"/>
-                                    </StackPanel>
+                                    <WrapPanel DockPanel.Dock="Top" Margin="10,8">
+                                        <TextBlock Text="{Binding SelectedSectionLabel.Name}" ToolTip="{Binding SelectedSectionLabel.Description}" FontWeight="SemiBold" MinWidth="90" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{x:Static resources:UiText.Zoom}" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
+                                        <Slider Minimum="{x:Static render:TrackMap.MinimumZoom}" Maximum="{x:Static render:TrackMap.MaximumZoom}"
+                                                Value="{Binding Replay.MapZoom, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="105" Margin="6,0" VerticalAlignment="Center"/>
+                                        <CheckBox Content="{x:Static resources:UiText.Follow}" IsChecked="{Binding Replay.FollowCar, Mode=TwoWay}"/>
+                                        <CheckBox Content="{x:Static resources:UiText.AllLines}" IsChecked="{Binding Replay.ShowAllLines, Mode=TwoWay}"/>
+                                        <CheckBox Content="{x:Static resources:UiText.AISpline}" IsChecked="{Binding Replay.ShowSpline, Mode=TwoWay}"/>
+                                        <CheckBox Content="{x:Static resources:UiText.Vectors}" IsChecked="{Binding Replay.ShowVectors, Mode=TwoWay}"/>
+                                        <Button Content="{Binding Replay.PeakText}" IsEnabled="{Binding Replay.CanSeekPeak}" Command="{Binding Replay.SeekPeakCommand}" Margin="7,0,5,0"/>
+                                        <Button Content="{x:Static resources:UiText.Fit}" Command="{Binding FitCommand, ElementName=Map}"/>
+                                        <TextBlock Text="{x:Static resources:UiText.Rotation}" Style="{StaticResource MutedText}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                        <Button Content="{x:Static resources:UiText.RotateMapCounterclockwise}" Command="{Binding Replay.RotateMapCounterclockwiseCommand}" IsEnabled="{Binding Replay.HasSession}" Margin="6,0,0,0"/>
+                                        <Slider Minimum="{x:Static presentation:ReplayViewModel.MinimumMapRotation}" Maximum="{x:Static presentation:ReplayViewModel.MaximumMapRotation}"
+                                                TickFrequency="1" IsSnapToTickEnabled="True"
+                                                Value="{Binding Replay.MapRotationDegrees, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="105" Margin="6,0" VerticalAlignment="Center"
+                                                IsEnabled="{Binding Replay.HasSession}"/>
+                                        <TextBlock Text="{Binding Replay.MapRotationDegrees, StringFormat={}{0:0}°}" MinWidth="38" VerticalAlignment="Center"/>
+                                        <Button Content="{x:Static resources:UiText.RotateMapClockwise}" Command="{Binding Replay.RotateMapClockwiseCommand}" IsEnabled="{Binding Replay.HasSession}"/>
+                                        <Button Content="{x:Static resources:UiText.ResetRotation}" Command="{Binding Replay.ResetMapOrientationCommand}" IsEnabled="{Binding Replay.HasSession}" Margin="4,0"/>
+                                        <Button Content="{x:Static resources:UiText.SaveOrientation}" Command="{Binding Replay.SaveMapOrientationCommand}"/>
+                                        <TextBlock Text="{Binding Replay.MapOrientationStatus}" Style="{StaticResource MutedText}" Margin="6,0" VerticalAlignment="Center"/>
+                                    </WrapPanel>
+                                    <WrapPanel DockPanel.Dock="Bottom" Margin="10,6">
+                                        <TextBlock Text="{x:Static resources:UiText.AiBoundariesLegend}" Foreground="{StaticResource BoundaryBrush}" Margin="0,0,12,0"/>
+                                        <TextBlock Text="{x:Static resources:UiText.SelectedLapLegend}" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0"/>
+                                        <TextBlock Text="{x:Static resources:UiText.GhostLegend}" Foreground="{StaticResource GhostBrush}" Margin="0,0,12,0"/>
+                                        <TextBlock Text="{x:Static resources:UiText.HeadingLegend}" Foreground="{StaticResource HeadingBrush}" Margin="0,0,12,0"/>
+                                        <TextBlock Text="{x:Static resources:UiText.VelocityLegend}" Foreground="{StaticResource ThrottleBrush}"/>
+                                    </WrapPanel>
+                                    <Grid>
+                                        <render:TrackMap x:Name="Map" Timeline="{Binding Replay.Timeline}" Frame="{Binding Replay.Frame}"
+                                                         Zoom="{Binding Replay.MapZoom, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         RotationDegrees="{Binding Replay.MapRotationDegrees}"
+                                                         Follow="{Binding Replay.FollowCar, Mode=TwoWay}"
+                                                         ShowAllLines="{Binding Replay.ShowAllLines}"
+                                                         ShowSpline="{Binding Replay.ShowSpline}"
+                                                         ShowVectors="{Binding Replay.ShowVectors}" SeekCommand="{Binding Replay.SeekProgressCommand}"/>
+                                        <TextBlock Text="{x:Static resources:UiText.OpenFolderEmptyState}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers><DataTrigger Binding="{Binding Replay.HasSession}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
                                 </DockPanel>
-                            </StackPanel>
+                            </Border>
+
+                            <Border Grid.Row="1" IsEnabled="{Binding Import.CanSelect}" Style="{StaticResource Panel}" Margin="0,8,0,0" Padding="10">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,5">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="84"/><ColumnDefinition Width="*"/><ColumnDefinition Width="84"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Replay.Readout.Time}" VerticalAlignment="Center" FontFamily="Consolas"/>
+                                        <Slider Grid.Column="1" Minimum="{Binding Replay.RangeStartSeconds}" Maximum="{Binding Replay.RangeEndSeconds}"
+                                                Value="{Binding Replay.PositionSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" SmallChange="0.02"
+                                                IsMoveToPointEnabled="True"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Replay.RangeEnd}" HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="Consolas"/>
+                                    </Grid>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{x:Static resources:UiText.ReplayInteractionHint}"
+                                                   Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="|◀" Command="{Binding Replay.RestartCommand}" ToolTip="{x:Static resources:UiText.StartOfSection}"/>
+                                            <Button Content="‹" Command="{Binding Replay.PreviousSampleCommand}" ToolTip="{x:Static resources:UiText.PreviousRecordedSample}"/>
+                                            <Button Content="{Binding Replay.PlayText}" Command="{Binding Replay.TogglePlaybackCommand}" IsEnabled="{Binding Replay.CanPlay}" MinWidth="88" Background="{StaticResource PrimaryButtonBrush}"/>
+                                            <Button Content="›" Command="{Binding Replay.NextSampleCommand}" ToolTip="{x:Static resources:UiText.NextRecordedSample}"/>
+                                            <TextBlock Text="{x:Static resources:UiText.Rate}" VerticalAlignment="Center" Margin="6,0"/>
+                                            <ComboBox ItemsSource="{Binding Replay.Rates}" SelectedItem="{Binding Replay.PlaybackRate}" Width="65"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <GridSplitter Grid.Row="1" Grid.Column="0" Style="{StaticResource PaneSplitter}"
+                                      ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"/>
+
+                        <TabControl Grid.Row="2" IsEnabled="{Binding Import.CanSelect}" SelectedIndex="{Binding ReplayTabIndex, Mode=TwoWay}" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}">
+                            <TabItem Header="{x:Static resources:UiText.SynchronizedTraces}">
+                                <DockPanel Background="{StaticResource PanelBrush}">
+                                    <TextBlock DockPanel.Dock="Top" Text="{x:Static resources:UiText.TraceExplanation}"
+                                               Style="{StaticResource MutedText}" Margin="8,6"/>
+                                    <render:TelemetryChart Timeline="{Binding Replay.Timeline}" Frame="{Binding Replay.Frame}" SeekCommand="{Binding Replay.SeekProgressCommand}"/>
+                                </DockPanel>
+                            </TabItem>
+                            <TabItem Header="{x:Static resources:UiText.CornerAnalysis}">
+                                <DockPanel Background="{StaticResource PanelBrush}" Margin="6">
+                                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,5">
+                                        <Button Content="{x:Static resources:UiText.FastestValidSectionAsGhost}" Command="{Binding UseFastestSectionCommand}"/>
+                                        <CheckBox Content="{x:Static resources:UiText.IncludeInvalidPartialLaps}" IsChecked="{Binding CornerAnalysis.IncludeInvalid}"/>
+                                        <TextBlock Text="{x:Static resources:UiText.UnverifiedLapNote}" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
+                                    </WrapPanel>
+                                    <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding CornerAnalysis.Findings}" Margin="0,0,0,5">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{StaticResource FindingBrush}" CornerRadius="4" Padding="8,5" Margin="0,0,5,4">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Title}" Style="{StaticResource MutedText}"/>
+                                                        <TextBlock Text="{Binding Value}" FontSize="17" FontWeight="SemiBold"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Expander DockPanel.Dock="Top" Header="{x:Static resources:UiText.PeakBreakdown}" Margin="0,0,0,5">
+                                        <Expander.Style>
+                                            <Style TargetType="Expander">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CornerAnalysis.HasPeaks}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Expander.Style>
+                                        <DataGrid x:Name="PeakComparisonGrid" ItemsSource="{Binding CornerAnalysis.Peaks}" AutoGenerateColumns="False" IsReadOnly="True"
+                                                  CanUserAddRows="False" CanUserDeleteRows="False" MaxHeight="180" HeadersVisibility="Column">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="{x:Static resources:UiText.CurvaturePeak}" Binding="{Binding Label}" SortMemberPath="Number"/>
+                                                <DataGridTextColumn Header="{x:Static resources:UiText.PeakPositionMeters}" Binding="{Binding ProgressMeters, StringFormat=F1}"/>
+                                                <DataGridTextColumn Header="{x:Static resources:UiText.PeakElapsedSelected}" Binding="{Binding SelectedSeconds, StringFormat=F3}"/>
+                                                <DataGridTextColumn Header="{x:Static resources:UiText.PeakElapsedGhost}" Binding="{Binding GhostSeconds, StringFormat=F3}"/>
+                                                <DataGridTextColumn Header="{x:Static resources:UiText.PeakElapsedDelta}" Binding="{Binding DeltaSeconds, StringFormat=F3}"/>
+                                                <DataGridTextColumn Header="{x:Static resources:UiText.PeakSelectedSpeed}" Binding="{Binding SelectedSpeed, StringFormat=F1}"/>
+                                                <DataGridTextColumn Header="{x:Static resources:UiText.PeakGhostSpeed}" Binding="{Binding GhostSpeed, StringFormat=F1}"/>
+                                                <DataGridTextColumn Header="{x:Static resources:UiText.PeakSelectedBrake}" Binding="{Binding SelectedBrake, StringFormat=F1}"/>
+                                                <DataGridTextColumn Header="{x:Static resources:UiText.PeakGhostBrake}" Binding="{Binding GhostBrake, StringFormat=F1}"/>
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </Expander>
+                                    <DataGrid x:Name="SectionComparisonGrid" ItemsSource="{Binding CornerAnalysis.Rows}" AutoGenerateColumns="False" IsReadOnly="True"
+                                              CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.Lap}" Binding="{Binding Lap}" SortMemberPath="LapNumber"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.TimeSeconds}" Binding="{Binding Time}" SortMemberPath="DurationSeconds"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.DeltaToBestSeconds}" Binding="{Binding Delta}" SortMemberPath="DeltaSeconds"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.EntrySpeedKph}" Binding="{Binding Entry}" SortMemberPath="EntrySpeedKph"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.MinimumSpeedKph}" Binding="{Binding Minimum}" SortMemberPath="MinimumSpeedKph"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.ExitSpeedKph}" Binding="{Binding Exit}" SortMemberPath="ExitSpeedKph"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.BrakeOnsetMeters}" Binding="{Binding BrakeOnset}" SortMemberPath="BrakeOnsetMeters"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakBrakePercent}" Binding="{Binding PeakBrake}" SortMemberPath="PeakBrakePercent"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.BrakeAtPeakPercent}" Binding="{Binding BrakeAtMarker}" SortMemberPath="BrakeAtMarkerPercent"/>
+                                            <DataGridTextColumn Header="{x:Static resources:UiText.ThrottlePickupMeters}" Binding="{Binding ThrottlePickup}" SortMemberPath="ThrottlePickupMeters"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </DockPanel>
+                            </TabItem>
+                        </TabControl>
+
+                        <GridSplitter Grid.Column="1" Grid.RowSpan="3" Style="{StaticResource PaneSplitter}"
+                                      ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
+
+                        <Border Grid.Column="2" Grid.RowSpan="3" Style="{StaticResource Panel}">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Margin="12">
+                                    <TextBlock Text="{x:Static resources:UiText.DistanceAlignedDelta}" Style="{StaticResource MutedText}"/>
+                                    <TextBlock DataContext="{Binding Replay.Readout.LapDelta}" Text="{Binding Text, Mode=OneWay}" Style="{StaticResource DeltaReadoutText}" FontSize="26"/>
+                                    <StackPanel Margin="0,6,0,0">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Replay.HasSelectedSection}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="{x:Static resources:UiText.SectionDeltaAtCursor}" Style="{StaticResource MutedText}"/>
+                                        <TextBlock DataContext="{Binding Replay.Readout.SectionDelta}" Text="{Binding Text, Mode=OneWay}" Style="{StaticResource DeltaReadoutText}" FontSize="26"/>
+                                    </StackPanel>
+                                    <Separator Margin="0,8" Background="{StaticResource BorderBrush}"/>
+                                    <TextBlock Text="{Binding Replay.TotalDeltaLabel}" Style="{StaticResource MutedText}"/>
+                                    <TextBlock DataContext="{Binding Replay.TotalDelta}" Text="{Binding Text, Mode=OneWay}" Style="{StaticResource DeltaReadoutText}"/>
+                                    <TextBlock Text="{x:Static resources:UiText.SelectedMinusGhostNegativeIsFaster}" Style="{StaticResource MutedText}"/>
+                                    <Separator Margin="0,10" Background="{StaticResource BorderBrush}"/>
+                                    <UniformGrid Columns="2">
+                                        <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.SelectedSpeed}" Style="{StaticResource MutedText}"/><TextBlock x:Name="SelectedSpeedReadout" Text="{Binding Replay.Readout.Speed}" Style="{StaticResource MetricText}" Foreground="{StaticResource AccentBrush}"/></StackPanel>
+                                        <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.GhostSpeed}" Style="{StaticResource MutedText}"/><TextBlock x:Name="GhostSpeedReadout" Text="{Binding Replay.Readout.GhostSpeed}" Style="{StaticResource MetricText}" Foreground="{StaticResource GhostBrush}"/></StackPanel>
+                                        <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.Brake}" Style="{StaticResource MutedText}"/><TextBlock x:Name="BrakeReadout" Text="{Binding Replay.Readout.Brake}" Style="{StaticResource MetricText}" Foreground="{StaticResource BrakeBrush}"/></StackPanel>
+                                        <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.GhostBrake}" Style="{StaticResource MutedText}"/><TextBlock x:Name="GhostBrakeReadout" Text="{Binding Replay.Readout.GhostBrake}" Style="{StaticResource MetricText}" Foreground="{StaticResource GhostBrush}"/></StackPanel>
+                                        <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.Throttle}" Style="{StaticResource MutedText}"/><TextBlock x:Name="ThrottleReadout" Text="{Binding Replay.Readout.Throttle}" Style="{StaticResource MetricText}" Foreground="{StaticResource ThrottleBrush}"/></StackPanel>
+                                        <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.GhostThrottle}" Style="{StaticResource MutedText}"/><TextBlock x:Name="GhostThrottleReadout" Text="{Binding Replay.Readout.GhostThrottle}" Style="{StaticResource MetricText}" Foreground="{StaticResource GhostBrush}"/></StackPanel>
+                                        <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.Steering}" Style="{StaticResource MutedText}"/><TextBlock x:Name="SteeringReadout" Text="{Binding Replay.Readout.Steering}" Style="{StaticResource MetricText}" Foreground="{StaticResource SteeringBrush}"/></StackPanel>
+                                        <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.Gear}" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Replay.Readout.Gear}" Style="{StaticResource MetricText}"/></StackPanel>
+                                        <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.LeftMargin}" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Replay.Readout.LeftMargin}" Style="{StaticResource MetricText}"/></StackPanel>
+                                        <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.RightMargin}" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Replay.Readout.RightMargin}" Style="{StaticResource MetricText}"/></StackPanel>
+                                    </UniformGrid>
+                                    <TextBlock Text="{x:Static resources:UiText.TrackProgress}" Style="{StaticResource MutedText}"/>
+                                    <TextBlock Text="{Binding Replay.Readout.Distance}" Style="{StaticResource MetricText}"/>
+                                    <Separator Margin="0,10" Background="{StaticResource BorderBrush}"/>
+                                    <TextBlock Text="{x:Static resources:UiText.VehicleOrientation}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <UniformGrid Columns="2">
+                                        <StackPanel><TextBlock Text="{x:Static resources:UiText.PlanarSideslip}" Style="{StaticResource MutedText}"/><TextBlock x:Name="SideslipReadout" Text="{Binding Replay.Readout.Slip}" Style="{StaticResource MetricText}" Foreground="{StaticResource SlipBrush}"/></StackPanel>
+                                        <StackPanel><TextBlock Text="{x:Static resources:UiText.GhostSideslip}" Style="{StaticResource MutedText}"/><TextBlock x:Name="GhostSideslipReadout" Text="{Binding Replay.Readout.GhostSlip}" Style="{StaticResource MetricText}" Foreground="{StaticResource GhostBrush}"/></StackPanel>
+                                    </UniformGrid>
+                                    <render:OrientationDiagram Frame="{Binding Replay.Frame}" Height="166" Margin="0,3"/>
+                                    <TextBlock Text="{x:Static resources:UiText.OrientationLegend}" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{x:Static resources:UiText.EstimatedAcceleration}" Style="{StaticResource MutedText}" Margin="0,10,0,0"/>
+                                    <TextBlock Text="{Binding Replay.Readout.GForce}" FontSize="21" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{x:Static resources:UiText.OrientationDisclaimer}"
+                                               TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,10,0,0"/>
+                                </StackPanel>
+                            </ScrollViewer>
                         </Border>
                     </Grid>
 
-                    <GridSplitter Grid.Row="1" Grid.Column="0" Style="{StaticResource PaneSplitter}"
-                                  ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"/>
+                </TabItem>
+            </TabControl>
 
-                    <TabControl Grid.Row="2" IsEnabled="{Binding Import.CanSelect}" SelectedIndex="{Binding ReplayTabIndex, Mode=TwoWay}" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}">
-                        <TabItem Header="{x:Static resources:UiText.SynchronizedTraces}">
-                            <DockPanel Background="{StaticResource PanelBrush}">
-                                <TextBlock DockPanel.Dock="Top" Text="{x:Static resources:UiText.TraceExplanation}"
-                                           Style="{StaticResource MutedText}" Margin="8,6"/>
-                                <render:TelemetryChart Timeline="{Binding Replay.Timeline}" Frame="{Binding Replay.Frame}" SeekCommand="{Binding Replay.SeekProgressCommand}"/>
-                            </DockPanel>
-                        </TabItem>
-                        <TabItem Header="{x:Static resources:UiText.CornerAnalysis}">
-                            <DockPanel Background="{StaticResource PanelBrush}" Margin="6">
-                                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,5">
-                                    <Button Content="{x:Static resources:UiText.FastestValidSectionAsGhost}" Command="{Binding UseFastestSectionCommand}"/>
-                                    <CheckBox Content="{x:Static resources:UiText.IncludeInvalidPartialLaps}" IsChecked="{Binding CornerAnalysis.IncludeInvalid}"/>
-                                    <TextBlock Text="{x:Static resources:UiText.UnverifiedLapNote}" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
-                                </WrapPanel>
-                                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding CornerAnalysis.Findings}" Margin="0,0,0,5">
-                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Background="{StaticResource FindingBrush}" CornerRadius="4" Padding="8,5" Margin="0,0,5,4">
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding Title}" Style="{StaticResource MutedText}"/>
-                                                    <TextBlock Text="{Binding Value}" FontSize="17" FontWeight="SemiBold"/>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <Expander DockPanel.Dock="Top" Header="{x:Static resources:UiText.PeakBreakdown}" Margin="0,0,0,5">
-                                    <Expander.Style>
-                                        <Style TargetType="Expander">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding CornerAnalysis.HasPeaks}" Value="False">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Expander.Style>
-                                    <DataGrid x:Name="PeakComparisonGrid" ItemsSource="{Binding CornerAnalysis.Peaks}" AutoGenerateColumns="False" IsReadOnly="True"
-                                              CanUserAddRows="False" CanUserDeleteRows="False" MaxHeight="180" HeadersVisibility="Column">
-                                        <DataGrid.Columns>
-                                            <DataGridTextColumn Header="{x:Static resources:UiText.CurvaturePeak}" Binding="{Binding Label}" SortMemberPath="Number"/>
-                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakPositionMeters}" Binding="{Binding ProgressMeters, StringFormat=F1}"/>
-                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakElapsedSelected}" Binding="{Binding SelectedSeconds, StringFormat=F3}"/>
-                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakElapsedGhost}" Binding="{Binding GhostSeconds, StringFormat=F3}"/>
-                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakElapsedDelta}" Binding="{Binding DeltaSeconds, StringFormat=F3}"/>
-                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakSelectedSpeed}" Binding="{Binding SelectedSpeed, StringFormat=F1}"/>
-                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakGhostSpeed}" Binding="{Binding GhostSpeed, StringFormat=F1}"/>
-                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakSelectedBrake}" Binding="{Binding SelectedBrake, StringFormat=F1}"/>
-                                            <DataGridTextColumn Header="{x:Static resources:UiText.PeakGhostBrake}" Binding="{Binding GhostBrake, StringFormat=F1}"/>
-                                        </DataGrid.Columns>
-                                    </DataGrid>
-                                </Expander>
-                                <DataGrid x:Name="SectionComparisonGrid" ItemsSource="{Binding CornerAnalysis.Rows}" AutoGenerateColumns="False" IsReadOnly="True"
-                                          CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="{x:Static resources:UiText.Lap}" Binding="{Binding Lap}" SortMemberPath="LapNumber"/>
-                                        <DataGridTextColumn Header="{x:Static resources:UiText.TimeSeconds}" Binding="{Binding Time}" SortMemberPath="DurationSeconds"/>
-                                        <DataGridTextColumn Header="{x:Static resources:UiText.DeltaToBestSeconds}" Binding="{Binding Delta}" SortMemberPath="DeltaSeconds"/>
-                                        <DataGridTextColumn Header="{x:Static resources:UiText.EntrySpeedKph}" Binding="{Binding Entry}" SortMemberPath="EntrySpeedKph"/>
-                                        <DataGridTextColumn Header="{x:Static resources:UiText.MinimumSpeedKph}" Binding="{Binding Minimum}" SortMemberPath="MinimumSpeedKph"/>
-                                        <DataGridTextColumn Header="{x:Static resources:UiText.ExitSpeedKph}" Binding="{Binding Exit}" SortMemberPath="ExitSpeedKph"/>
-                                        <DataGridTextColumn Header="{x:Static resources:UiText.BrakeOnsetMeters}" Binding="{Binding BrakeOnset}" SortMemberPath="BrakeOnsetMeters"/>
-                                        <DataGridTextColumn Header="{x:Static resources:UiText.PeakBrakePercent}" Binding="{Binding PeakBrake}" SortMemberPath="PeakBrakePercent"/>
-                                        <DataGridTextColumn Header="{x:Static resources:UiText.BrakeAtPeakPercent}" Binding="{Binding BrakeAtMarker}" SortMemberPath="BrakeAtMarkerPercent"/>
-                                        <DataGridTextColumn Header="{x:Static resources:UiText.ThrottlePickupMeters}" Binding="{Binding ThrottlePickup}" SortMemberPath="ThrottlePickupMeters"/>
-                                    </DataGrid.Columns>
-                                </DataGrid>
-                            </DockPanel>
-                        </TabItem>
-                    </TabControl>
-
-                    <GridSplitter Grid.Column="1" Grid.RowSpan="3" Style="{StaticResource PaneSplitter}"
-                                  ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
-
-                    <Border Grid.Column="2" Grid.RowSpan="3" Style="{StaticResource Panel}">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel Margin="12">
-                                <TextBlock Text="{x:Static resources:UiText.DistanceAlignedDelta}" Style="{StaticResource MutedText}"/>
-                                <TextBlock DataContext="{Binding Replay.Readout.LapDelta}" Text="{Binding Text, Mode=OneWay}" Style="{StaticResource DeltaReadoutText}" FontSize="26"/>
-                                <StackPanel Margin="0,6,0,0">
-                                    <StackPanel.Style>
-                                        <Style TargetType="StackPanel">
-                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Replay.HasSelectedSection}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </StackPanel.Style>
-                                    <TextBlock Text="{x:Static resources:UiText.SectionDeltaAtCursor}" Style="{StaticResource MutedText}"/>
-                                    <TextBlock DataContext="{Binding Replay.Readout.SectionDelta}" Text="{Binding Text, Mode=OneWay}" Style="{StaticResource DeltaReadoutText}" FontSize="26"/>
-                                </StackPanel>
-                                <Separator Margin="0,8" Background="{StaticResource BorderBrush}"/>
-                                <TextBlock Text="{Binding Replay.TotalDeltaLabel}" Style="{StaticResource MutedText}"/>
-                                <TextBlock DataContext="{Binding Replay.TotalDelta}" Text="{Binding Text, Mode=OneWay}" Style="{StaticResource DeltaReadoutText}"/>
-                                <TextBlock Text="{x:Static resources:UiText.SelectedMinusGhostNegativeIsFaster}" Style="{StaticResource MutedText}"/>
-                                <Separator Margin="0,10" Background="{StaticResource BorderBrush}"/>
-                                <UniformGrid Columns="2">
-                                    <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.SelectedSpeed}" Style="{StaticResource MutedText}"/><TextBlock x:Name="SelectedSpeedReadout" Text="{Binding Replay.Readout.Speed}" Style="{StaticResource MetricText}" Foreground="{StaticResource AccentBrush}"/></StackPanel>
-                                    <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.GhostSpeed}" Style="{StaticResource MutedText}"/><TextBlock x:Name="GhostSpeedReadout" Text="{Binding Replay.Readout.GhostSpeed}" Style="{StaticResource MetricText}" Foreground="{StaticResource GhostBrush}"/></StackPanel>
-                                    <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.Brake}" Style="{StaticResource MutedText}"/><TextBlock x:Name="BrakeReadout" Text="{Binding Replay.Readout.Brake}" Style="{StaticResource MetricText}" Foreground="{StaticResource BrakeBrush}"/></StackPanel>
-                                    <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.GhostBrake}" Style="{StaticResource MutedText}"/><TextBlock x:Name="GhostBrakeReadout" Text="{Binding Replay.Readout.GhostBrake}" Style="{StaticResource MetricText}" Foreground="{StaticResource GhostBrush}"/></StackPanel>
-                                    <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.Throttle}" Style="{StaticResource MutedText}"/><TextBlock x:Name="ThrottleReadout" Text="{Binding Replay.Readout.Throttle}" Style="{StaticResource MetricText}" Foreground="{StaticResource ThrottleBrush}"/></StackPanel>
-                                    <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.GhostThrottle}" Style="{StaticResource MutedText}"/><TextBlock x:Name="GhostThrottleReadout" Text="{Binding Replay.Readout.GhostThrottle}" Style="{StaticResource MetricText}" Foreground="{StaticResource GhostBrush}"/></StackPanel>
-                                    <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.Steering}" Style="{StaticResource MutedText}"/><TextBlock x:Name="SteeringReadout" Text="{Binding Replay.Readout.Steering}" Style="{StaticResource MetricText}" Foreground="{StaticResource SteeringBrush}"/></StackPanel>
-                                    <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.Gear}" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Replay.Readout.Gear}" Style="{StaticResource MetricText}"/></StackPanel>
-                                    <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.LeftMargin}" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Replay.Readout.LeftMargin}" Style="{StaticResource MetricText}"/></StackPanel>
-                                    <StackPanel Margin="0,0,0,10"><TextBlock Text="{x:Static resources:UiText.RightMargin}" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding Replay.Readout.RightMargin}" Style="{StaticResource MetricText}"/></StackPanel>
-                                </UniformGrid>
-                                <TextBlock Text="{x:Static resources:UiText.TrackProgress}" Style="{StaticResource MutedText}"/>
-                                <TextBlock Text="{Binding Replay.Readout.Distance}" Style="{StaticResource MetricText}"/>
-                                <Separator Margin="0,10" Background="{StaticResource BorderBrush}"/>
-                                <TextBlock Text="{x:Static resources:UiText.VehicleOrientation}" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                <UniformGrid Columns="2">
-                                    <StackPanel><TextBlock Text="{x:Static resources:UiText.PlanarSideslip}" Style="{StaticResource MutedText}"/><TextBlock x:Name="SideslipReadout" Text="{Binding Replay.Readout.Slip}" Style="{StaticResource MetricText}" Foreground="{StaticResource SlipBrush}"/></StackPanel>
-                                    <StackPanel><TextBlock Text="{x:Static resources:UiText.GhostSideslip}" Style="{StaticResource MutedText}"/><TextBlock x:Name="GhostSideslipReadout" Text="{Binding Replay.Readout.GhostSlip}" Style="{StaticResource MetricText}" Foreground="{StaticResource GhostBrush}"/></StackPanel>
-                                </UniformGrid>
-                                <render:OrientationDiagram Frame="{Binding Replay.Frame}" Height="166" Margin="0,3"/>
-                                <TextBlock Text="{x:Static resources:UiText.OrientationLegend}" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
-                                <TextBlock Text="{x:Static resources:UiText.EstimatedAcceleration}" Style="{StaticResource MutedText}" Margin="0,10,0,0"/>
-                                <TextBlock Text="{Binding Replay.Readout.GForce}" FontSize="21" FontWeight="SemiBold"/>
-                                <TextBlock Text="{x:Static resources:UiText.OrientationDisclaimer}"
-                                           TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,10,0,0"/>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Border>
-                </Grid>
-
-            </TabItem>
-        </TabControl>
-
-        <TextBlock Grid.Row="3" Text="{x:Static resources:UiText.AnalysisDisclaimer}"
-                   Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="2,8,0,0"/>
-    </Grid>
+            <TextBlock Grid.Row="3" Text="{x:Static resources:UiText.AnalysisDisclaimer}"
+                       Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="2,8,0,0"/>
+        </Grid>
+    </Border>
 </Window>
