@@ -1,4 +1,6 @@
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Globalization;
 using ACInputTrace.Viewer.Views;
 using ACInputTrace.Viewer.Presentation;
@@ -27,6 +29,24 @@ public sealed class SessionOverviewTests
                 var window = new MainWindow();
                 Assert.NotNull(window.Icon);
                 Assert.True(window.Icon.Width > 0 && window.Icon.Height > 0);
+                var selectors = Assert.IsType<Border>(window.FindName("SessionSelectors"));
+                // Exercise the inherited loading state, not just the item style. Both selector
+                // containers must keep their transparent surfaces before, during and after loading.
+                foreach (var enabled in new[] { true, false, true })
+                {
+                    selectors.SetCurrentValue(UIElement.IsEnabledProperty, enabled);
+                    foreach (var name in new[] { "LapSelector", "SectionSelector" })
+                    {
+                        var selector = Assert.IsType<ListBox>(window.FindName(name));
+                        Assert.Equal(enabled, selector.IsEnabled);
+                        selector.ApplyTemplate();
+                        var surface = Assert.IsType<Border>(selector.Template.FindName("ChoiceListSurface", selector));
+                        Assert.Equal(Colors.Transparent, Assert.IsType<SolidColorBrush>(surface.Background).Color);
+                        var scrollViewer = Assert.IsType<ScrollViewer>(selector.Template.FindName("PART_ScrollViewer", selector));
+                        Assert.Equal(Colors.Transparent, Assert.IsType<SolidColorBrush>(scrollViewer.Background).Color);
+                        Assert.Equal(ScrollBarVisibility.Disabled, scrollViewer.HorizontalScrollBarVisibility);
+                    }
+                }
                 foreach (var name in new[] { "PeakComparisonGrid", "SectionComparisonGrid" })
                 {
                     var comparison = Assert.IsType<DataGrid>(window.FindName(name));

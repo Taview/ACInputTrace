@@ -31,7 +31,7 @@
             </StackPanel>
         </DockPanel>
 
-        <Border Grid.Row="1" IsEnabled="{Binding Import.CanSelect}" Style="{StaticResource Panel}" Padding="10" Margin="0,0,0,10">
+        <Border x:Name="SessionSelectors" Grid.Row="1" IsEnabled="{Binding Import.CanSelect}" Style="{StaticResource Panel}" Padding="10" Margin="0,0,0,10">
             <StackPanel>
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Left" Text="{x:Static resources:UiText.Session}" VerticalAlignment="Center" Margin="4,0,8,0"/>
@@ -52,21 +52,16 @@
                         <ComboBox ItemsSource="{Binding Replay.SynchronizationModes}" SelectedItem="{Binding Replay.Synchronization}" MinWidth="90"/>
                     </StackPanel>
                     <TextBlock DockPanel.Dock="Left" Text="{x:Static resources:UiText.Lap}" Margin="4,0,8,0" VerticalAlignment="Center"/>
-                    <ListBox ItemsSource="{Binding LapChoices}" SelectedItem="{Binding SelectedLap}"
-                             DisplayMemberPath="ShortLabel" ItemContainerStyle="{StaticResource ChoiceItem}"
-                             Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
-                    </ListBox>
+                    <ListBox x:Name="LapSelector" Style="{StaticResource ChoiceList}"
+                             ItemsSource="{Binding LapChoices}" SelectedItem="{Binding SelectedLap}" DisplayMemberPath="ShortLabel"/>
                 </DockPanel>
                 <DockPanel Margin="0,2">
                     <TextBlock DockPanel.Dock="Left" Text="{x:Static resources:UiText.Section}" Margin="4,0,8,0" VerticalAlignment="Center"/>
-                    <ListBox ItemsSource="{Binding SectionChoices}" SelectedValuePath="Section" SelectedValue="{Binding SelectedSection, Mode=TwoWay}"
-                             ItemContainerStyle="{StaticResource ChoiceItem}"
-                             Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox x:Name="SectionSelector" Style="{StaticResource ChoiceList}"
+                             ItemsSource="{Binding SectionChoices}" SelectedValuePath="Section" SelectedValue="{Binding SelectedSection, Mode=TwoWay}">
                         <ListBox.ItemTemplate>
                             <DataTemplate><TextBlock Text="{Binding Name}" ToolTip="{Binding Description}" AutomationProperties.Name="{Binding Name}"/></DataTemplate>
                         </ListBox.ItemTemplate>
-                        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
                     </ListBox>
                 </DockPanel>
             </StackPanel>
