@@ -25,20 +25,11 @@
                 <Setter Property="FontSize" Value="23"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
             </Style>
+            <presentation:DeltaDirectionBrushConverter x:Key="DeltaDirectionBrushConverter"
+                LossBrush="{StaticResource DeltaLossBrush}" GainBrush="{StaticResource DeltaGainBrush}"
+                EqualBrush="{StaticResource TextBrush}" UnavailableBrush="{StaticResource MutedBrush}"/>
             <Style x:Key="DeltaReadoutText" TargetType="TextBlock" BasedOn="{StaticResource MetricText}">
-                <Setter Property="Text" Value="{Binding Text}"/>
-                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-                <Style.Triggers>
-                    <DataTrigger Binding="{Binding Direction}" Value="{x:Static presentation:DeltaDirection.Loss}">
-                        <Setter Property="Foreground" Value="{StaticResource DeltaLossBrush}"/>
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding Direction}" Value="{x:Static presentation:DeltaDirection.Gain}">
-                        <Setter Property="Foreground" Value="{StaticResource DeltaGainBrush}"/>
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding Direction}" Value="{x:Static presentation:DeltaDirection.Unavailable}">
-                        <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-                    </DataTrigger>
-                </Style.Triggers>
+                <Setter Property="Foreground" Value="{Binding Direction, Converter={StaticResource DeltaDirectionBrushConverter}, Mode=OneWay}"/>
             </Style>
             <Style TargetType="ToolTip">
                 <Setter Property="Background" Value="{StaticResource ControlBrush}"/>
