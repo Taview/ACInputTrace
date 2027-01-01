@@ -97,7 +97,7 @@ public sealed class SessionImportViewModel : ObservableObject
         SessionCatalog? catalog = null;
         try
         {
-            catalog = await Task.Run(() => importer.DiscoverFolder(folder, cancellationToken), cancellationToken);
+            catalog = await importer.DiscoverFolderAsync(folder, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             catalogIssues = catalog.Issues;
             sessionIssues = [];
@@ -124,21 +124,19 @@ public sealed class SessionImportViewModel : ObservableObject
         BeginLoading(UiText.ReadingTelemetry);
         try
         {
-            var loaded = await Task.Run(() =>
-            {
-                var result = importer.LoadSession(entry, cancellationToken);
-                return (Result: result, Analysis: result.Session is { } session
-                    ? analyzer.Analyze(session, cancellationToken) : null);
-            }, cancellationToken);
-            sessionIssues = loaded.Result.Issues;
+            var loaded = await importer.LoadSessionAsync(entry, cancellationToken);
+            sessionIssues = loaded.Issues;
             ghostIssues = [];
-            RefreshStatus();
-            if (loaded.Result.Session is null || loaded.Analysis is null)
+            if (loaded.Session is not { } session)
             {
+                RefreshStatus();
                 Status += " · " + UiText.SessionUnavailable;
                 return null;
             }
-            return new(loaded.Result.Session, loaded.Analysis);
+            // Analysis is CPU-bound, unlike the already completed asynchronous file reads.
+            var analysis = await Task.Run(() => analyzer.Analyze(session, cancellationToken), cancellationToken);
+            RefreshStatus();
+            return new(session, analysis);
         }
         catch (OperationCanceledException) { Status = UiText.ImportCancelled; return null; }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
@@ -150,12 +148,12 @@ public sealed class SessionImportViewModel : ObservableObject
         finally { IsBusy = false; }
     }
 
-    public async Task<GhostReference?> LoadGhostAsync(Func<GhostLoadResult> load)
+    public async Task<GhostReference?> LoadGhostAsync(Func<Task<GhostLoadResult>> load)
     {
         BeginLoading(UiText.ReadingGhost);
         try
         {
-            var result = await Task.Run(load);
+            var result = await load();
             ghostIssues = result.Issues;
             RefreshStatus();
             return result.Reference;

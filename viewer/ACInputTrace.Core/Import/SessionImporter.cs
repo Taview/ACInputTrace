@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using System.Text;
 using ACInputTrace.Core.Analysis;
 using ACInputTrace.Core.Model;
 
@@ -22,11 +23,16 @@ public sealed partial class SessionImporter(AnalysisOptions options)
     [GeneratedRegex(@"^track_geometry_(?<track>.+)_(?<layout>layout_.+|default)_\d{8}_\d{6}\.csv$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LegacyTrackPattern();
 
-    public SessionCatalog DiscoverFolder(string folder, CancellationToken cancellationToken = default)
+    public async Task<SessionCatalog> DiscoverFolderAsync(string folder, CancellationToken cancellationToken = default)
     {
-        var files = Directory.EnumerateFiles(folder, "*.csv").Order(StringComparer.OrdinalIgnoreCase).ToArray();
-        var byName = files.Concat(Directory.EnumerateFiles(folder, "*_track_sections.ini"))
-            .ToDictionary(path => Path.GetFileName(path)!, StringComparer.OrdinalIgnoreCase);
+        // .NET directory enumeration is synchronous; keep this small operation off the UI thread.
+        var (files, byName) = await Task.Run(() =>
+        {
+            var csvFiles = Directory.EnumerateFiles(folder, "*.csv").Order(StringComparer.OrdinalIgnoreCase).ToArray();
+            var names = csvFiles.Concat(Directory.EnumerateFiles(folder, "*_track_sections.ini"))
+                .ToDictionary(path => Path.GetFileName(path)!, StringComparer.OrdinalIgnoreCase);
+            return (csvFiles, names);
+        }, cancellationToken).ConfigureAwait(false);
         var groups = files.Select(path => (Path: path, Match: LapFilePattern().Match(Path.GetFileName(path))))
             .Where(item => item.Match.Success)
             .GroupBy(item => $"{item.Match.Groups["prefix"].Value}_s{item.Match.Groups["session"].Value}",
@@ -43,7 +49,8 @@ public sealed partial class SessionImporter(AnalysisOptions options)
                 var prefix = match.Groups["prefix"].Value;
                 var sessionNumber = int.Parse(match.Groups["session"].Value, CultureInfo.InvariantCulture);
                 var descriptorPath = byName.GetValueOrDefault(group.Key + "_session.csv");
-                var descriptor = descriptorPath is null ? null : RecordingReader.ReadDescriptor(descriptorPath, group.Key);
+                var descriptor = descriptorPath is null ? null : await ReadAndParseAsync(descriptorPath,
+                    contents => RecordingReader.ParseDescriptor(contents, group.Key), cancellationToken).ConfigureAwait(false);
                 var geometryPath = byName.GetValueOrDefault(group.Key + "_track_geometry.csv");
                 var geometrySource = TrackGeometrySource.SessionMatched;
                 if (geometryPath is null)
@@ -63,10 +70,13 @@ public sealed partial class SessionImporter(AnalysisOptions options)
                 {
                     try
                     {
-                        var indexed = new Dictionary<(int Session, int Lap), ResultEntry>();
-                        foreach (var result in RecordingReader.ReadResults(resultsPath, cancellationToken))
-                            indexed[(result.SessionNumber, result.LapNumber)] = result;
-                        resultFiles[resultsPath] = indexed;
+                        resultFiles[resultsPath] = await ReadAndParseAsync(resultsPath, contents =>
+                        {
+                            var indexed = new Dictionary<(int Session, int Lap), ResultEntry>();
+                            foreach (var result in RecordingReader.ParseResults(contents, cancellationToken))
+                                indexed[(result.SessionNumber, result.LapNumber)] = result;
+                            return indexed;
+                        }, cancellationToken).ConfigureAwait(false);
                     }
                     catch (Exception exception) when (IsInputError(exception))
                     {
@@ -103,29 +113,24 @@ public sealed partial class SessionImporter(AnalysisOptions options)
     }
 
     /// <summary>Materializes exactly one session using the same import rules for selected and reference sessions.</summary>
-    public SessionLoadResult LoadSession(SessionCatalogEntry entry, CancellationToken cancellationToken = default)
+    public async Task<SessionLoadResult> LoadSessionAsync(SessionCatalogEntry entry, CancellationToken cancellationToken = default)
     {
         var issues = new List<ImportIssue>();
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var track = new TrackGeometry(RecordingReader.ReadTrack(entry.GeometryPath, cancellationToken), entry.NominalLengthMeters);
+            var track = await ReadAndParseAsync(entry.GeometryPath, contents =>
+                new TrackGeometry(RecordingReader.ParseTrack(contents, cancellationToken), entry.NominalLengthMeters),
+                cancellationToken).ConfigureAwait(false);
             var laps = new List<TelemetryLap>();
             foreach (var file in entry.Laps)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    var samples = RecordingReader.ReadLap(file.Path, file.Number, cancellationToken);
-                    if (samples.Count < 2) throw new FormatException("Fewer than two samples.");
-                    var result = file.Result;
-                    if (file.SampleCount is { } count && count != samples.Count)
-                    {
-                        issues.Add(new(Path.GetFileName(file.Path), "Result sample count differs; validity and completeness are unknown."));
-                        result = null;
-                    }
-                    var elapsed = Math.Max(0, samples[^1].TimeSeconds - samples[0].TimeSeconds);
-                    laps.Add(new(file.Number, samples, result ?? new(TimeSpan.FromSeconds(elapsed), null, false), options));
+                    var lap = await ReadAndParseAsync(file.Path,
+                        contents => ParseLap(file, contents, issues, cancellationToken), cancellationToken).ConfigureAwait(false);
+                    laps.Add(lap);
                 }
                 catch (Exception exception) when (IsInputError(exception))
                 {
@@ -135,26 +140,58 @@ public sealed partial class SessionImporter(AnalysisOptions options)
 
             if (laps.Count == 0) return new(null, issues.AsReadOnly());
             TrackSectionMap? simulatorSections = null;
-            var candidates = new CornerDetector(options).Detect(track);
             if (entry.SectionsPath is { } path)
             {
-                try { simulatorSections = SectionFileReader.Read(path, cancellationToken); }
+                try
+                {
+                    simulatorSections = await ReadAndParseAsync(path,
+                        contents => SectionFileReader.Parse(contents, cancellationToken),
+                        cancellationToken, new UTF8Encoding(false, true), FileShare.Read).ConfigureAwait(false);
+                }
                 catch (Exception exception) when (IsInputError(exception))
                 {
                     issues.Add(new(Path.GetFileName(path), exception.Message));
                 }
             }
-            var sections = SectionCatalog.Create(simulatorSections, candidates);
-            return new(new(entry.Identity, track, entry.GeometrySource, laps.AsReadOnly(), sections)
+            return await Task.Run(() =>
             {
-                SimulatorSections = simulatorSections
-            }, issues.AsReadOnly());
+                var candidates = new CornerDetector(options).Detect(track);
+                var sections = SectionCatalog.Create(simulatorSections, candidates);
+                return new SessionLoadResult(new(entry.Identity, track, entry.GeometrySource, laps.AsReadOnly(), sections)
+                {
+                    SimulatorSections = simulatorSections
+                }, issues.AsReadOnly());
+            }, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (IsInputError(exception))
         {
             issues.Add(new(entry.Identity.Id, exception.Message));
             return new(null, issues.AsReadOnly());
         }
+    }
+
+    private TelemetryLap ParseLap(LapCatalogEntry file, string contents, List<ImportIssue> issues,
+        CancellationToken cancellationToken)
+    {
+        var samples = RecordingReader.ParseLap(contents, file.Number, cancellationToken);
+        if (samples.Count < 2) throw new FormatException("Fewer than two samples.");
+        var result = file.Result;
+        if (file.SampleCount is { } count && count != samples.Count)
+        {
+            issues.Add(new(Path.GetFileName(file.Path), "Result sample count differs; validity and completeness are unknown."));
+            result = null;
+        }
+        var elapsed = Math.Max(0, samples[^1].TimeSeconds - samples[0].TimeSeconds);
+        return new(file.Number, samples, result ?? new(TimeSpan.FromSeconds(elapsed), null, false), options);
+    }
+
+    private static async Task<T> ReadAndParseAsync<T>(string path, Func<string, T> parse,
+        CancellationToken cancellationToken, Encoding? encoding = null, FileShare share = FileShare.ReadWrite)
+    {
+        // Read a single file, then parse only its contents on a worker. No worker blocks on file reads,
+        // and the unparsed text does not accumulate for the entire session.
+        var contents = await RecordingFile.ReadTextAsync(path, cancellationToken, encoding, share).ConfigureAwait(false);
+        return await Task.Run(() => parse(contents), cancellationToken).ConfigureAwait(false);
     }
 
     private static bool IsInputError(Exception exception) =>

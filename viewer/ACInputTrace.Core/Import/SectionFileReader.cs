@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using ACInputTrace.Core.Model;
 
 namespace ACInputTrace.Core.Import;
@@ -7,10 +6,9 @@ namespace ACInputTrace.Core.Import;
 /// <summary>Reads simulator SECTION_n records without inferring names or turn numbers.</summary>
 internal static class SectionFileReader
 {
-    public static TrackSectionMap Read(string path, CancellationToken cancellationToken)
+    public static TrackSectionMap Parse(string contents, CancellationToken cancellationToken)
     {
-        using var reader = new StreamReader(File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read),
-            new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true);
+        using var reader = new StringReader(contents);
         var definitions = new List<SimulatorSectionDefinition>();
         var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         int? sourceIndex = null;

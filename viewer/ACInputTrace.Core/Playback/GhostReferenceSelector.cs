@@ -30,15 +30,15 @@ public sealed class GhostReferenceSelector(GhostCompatibility compatibility, Ses
             .ToArray();
     }
 
-    public GhostLoadResult LoadBest(RecordingSession current, IEnumerable<GhostCandidate> candidates,
+    public Task<GhostLoadResult> LoadBestAsync(RecordingSession current, IEnumerable<GhostCandidate> candidates,
         RecordingSession? cachedReference = null, CancellationToken cancellationToken = default) =>
-        Resolve(current, candidates.Where(candidate => candidate.Result.IsReferenceEligible), cachedReference, cancellationToken);
+        ResolveAsync(current, candidates.Where(candidate => candidate.Result.IsReferenceEligible), cachedReference, cancellationToken);
 
-    public GhostLoadResult LoadReference(RecordingSession current, GhostCandidate candidate,
+    public Task<GhostLoadResult> LoadReferenceAsync(RecordingSession current, GhostCandidate candidate,
         RecordingSession? cachedReference = null, CancellationToken cancellationToken = default) =>
-        Resolve(current, [candidate], cachedReference, cancellationToken);
+        ResolveAsync(current, [candidate], cachedReference, cancellationToken);
 
-    private GhostLoadResult Resolve(RecordingSession current, IEnumerable<GhostCandidate> candidates,
+    private async Task<GhostLoadResult> ResolveAsync(RecordingSession current, IEnumerable<GhostCandidate> candidates,
         RecordingSession? cachedReference, CancellationToken cancellationToken)
     {
         var issues = new List<ImportIssue>();
@@ -59,7 +59,7 @@ public sealed class GhostReferenceSelector(GhostCompatibility compatibility, Ses
             if (incompatible.Contains(source.Identity.Id)) continue;
             if (referenceSession?.Identity.Id != source.Identity.Id)
             {
-                var loaded = importer.LoadSession(source, cancellationToken);
+                var loaded = await importer.LoadSessionAsync(source, cancellationToken).ConfigureAwait(false);
                 issues.AddRange(loaded.Issues);
                 referenceSession = loaded.Session;
             }

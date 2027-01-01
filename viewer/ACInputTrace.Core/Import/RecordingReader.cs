@@ -8,9 +8,9 @@ internal sealed record ResultEntry(int SessionNumber, int LapNumber, LapResult R
 
 internal static class RecordingReader
 {
-    public static List<TelemetrySample> ReadLap(string path, int lapNumber, CancellationToken cancellationToken)
+    public static List<TelemetrySample> ParseLap(string contents, int lapNumber, CancellationToken cancellationToken)
     {
-        using var csv = new RecorderCsv(path);
+        using var csv = new RecorderCsv(contents);
         var samples = new List<TelemetrySample>();
         while (csv.Read())
         {
@@ -33,9 +33,9 @@ internal static class RecordingReader
         return samples;
     }
 
-    public static List<SplinePoint> ReadTrack(string path, CancellationToken cancellationToken)
+    public static List<SplinePoint> ParseTrack(string contents, CancellationToken cancellationToken)
     {
-        using var csv = new RecorderCsv(path);
+        using var csv = new RecorderCsv(contents);
         var track = new List<SplinePoint>();
         while (csv.Read())
         {
@@ -46,9 +46,9 @@ internal static class RecordingReader
         return track;
     }
 
-    public static SessionDescriptor ReadDescriptor(string path, string id)
+    public static SessionDescriptor ParseDescriptor(string contents, string id)
     {
-        using var csv = new RecorderCsv(path);
+        using var csv = new RecorderCsv(contents);
         if (!csv.Read()) throw csv.Invalid("Missing session descriptor.");
         if (!DateTime.TryParseExact(csv.Text("recorded_at"), "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var recordedAt))
@@ -58,9 +58,9 @@ internal static class RecordingReader
         return new(new(id, recordedAt, csv.Text("car_id"), csv.Text("track_id"), csv.Text("layout")), length);
     }
 
-    public static List<ResultEntry> ReadResults(string path, CancellationToken cancellationToken)
+    public static List<ResultEntry> ParseResults(string contents, CancellationToken cancellationToken)
     {
-        using var csv = new RecorderCsv(path);
+        using var csv = new RecorderCsv(contents);
         var results = new List<ResultEntry>();
         while (csv.Read())
         {

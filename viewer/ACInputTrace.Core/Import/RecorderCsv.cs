@@ -2,17 +2,17 @@ using System.Globalization;
 
 namespace ACInputTrace.Core.Import;
 
-/// <summary>Reads the recorder's unquoted, invariant-culture CSV contract.</summary>
+/// <summary>Parses the recorder's unquoted, invariant-culture CSV contract from in-memory text.</summary>
 internal sealed class RecorderCsv : IDisposable
 {
-    private readonly StreamReader reader;
+    private readonly StringReader reader;
     private readonly Dictionary<string, int> columns;
     private string[] values = [];
     private int lineNumber = 1;
 
-    public RecorderCsv(string path)
+    public RecorderCsv(string contents)
     {
-        reader = new StreamReader(File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        reader = new StringReader(contents);
         try
         {
             var header = reader.ReadLine() ?? throw new FormatException("Missing CSV header.");

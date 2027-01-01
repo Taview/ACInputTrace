@@ -288,8 +288,8 @@ public sealed class ViewerViewModel : ObservableObject
                     RebuildTimeline(progress);
                 }
                 resolved = await Import.LoadGhostAsync(() => mode == GhostChoiceMode.RecordedLap
-                    ? ghostSelector.LoadReference(current, candidate, cached, cancellationToken)
-                    : ghostSelector.LoadBest(current, candidates, cached, cancellationToken));
+                    ? ghostSelector.LoadReferenceAsync(current, candidate, cached, cancellationToken)
+                    : ghostSelector.LoadBestAsync(current, candidates, cached, cancellationToken));
                 referenceSession = resolved is { } external && !ReferenceEquals(external.Session, current)
                     ? external.Session : null;
             }
