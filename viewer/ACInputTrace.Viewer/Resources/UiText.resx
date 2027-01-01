@@ -339,7 +339,7 @@
     <value>Selected {0} s</value>
   </data>
   <data name="SelectedMinusGhostNegativeIsFaster" xml:space="preserve">
-    <value>Selected minus ghost · negative is faster</value>
+    <value>Red + slower · Green − faster</value>
   </data>
   <data name="SelectedSpeed" xml:space="preserve">
     <value>Selected speed</value>

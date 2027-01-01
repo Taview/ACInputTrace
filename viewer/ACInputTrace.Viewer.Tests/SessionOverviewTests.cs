@@ -1,5 +1,6 @@
 using System.Windows.Controls;
 using ACInputTrace.Viewer.Views;
+using ACInputTrace.Viewer.Presentation;
 using Xunit;
 
 namespace ACInputTrace.Viewer.Tests;
@@ -30,6 +31,17 @@ public sealed class SessionOverviewTests
                     Assert.Equal(app.FindResource("AlternateRowBrush"), comparison.AlternatingRowBackground);
                     Assert.Equal(app.FindResource("TextBrush"), comparison.Foreground);
                     Assert.Equal(DataGridGridLinesVisibility.Horizontal, comparison.GridLinesVisibility);
+                }
+                var delta = new TextBlock { Style = (System.Windows.Style)app.FindResource("DeltaReadoutText") };
+                foreach (var (value, brush) in new (double?, string)[]
+                {
+                    (0.138, "DeltaLossBrush"), (-0.138, "DeltaGainBrush"), (0.0001, "TextBrush"), (null, "MutedBrush")
+                })
+                {
+                    var readout = DeltaReadout.From(value);
+                    delta.DataContext = readout;
+                    Assert.Equal(readout.Text, delta.Text);
+                    Assert.Equal(app.FindResource(brush), delta.Foreground);
                 }
                 completion.SetResult();
             }

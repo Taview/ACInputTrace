@@ -86,9 +86,7 @@ public sealed class ReplayViewModel : ObservableObject
     public FrameReadout Readout { get; private set; } = FrameReadout.Empty;
     public string TotalDeltaLabel => Timeline?.Section.Number is > 0 ? UiText.SectionTotalVsGhost : UiText.LapTotalVsGhost;
     public bool HasSelectedSection => Timeline?.Section.Number is > 0;
-    public string TotalDeltaText => FrameReadout.FormatDelta(Timeline?.TotalDeltaSeconds);
-    public bool TotalDeltaIsLoss => Timeline?.TotalDeltaSeconds > 0;
-    public bool TotalDeltaIsGain => Timeline?.TotalDeltaSeconds < 0;
+    public DeltaReadout TotalDelta => DeltaReadout.From(Timeline?.TotalDeltaSeconds);
     public bool HasSession => Timeline is not null;
     public bool CanPlay => Timeline is { } timeline && timeline.EndSeconds > timeline.StartSeconds;
     public bool CanSeekPeak => Timeline?.PeakSlip is not null;
@@ -132,9 +130,7 @@ public sealed class ReplayViewModel : ObservableObject
             OnPropertyChanged(nameof(Timeline));
             OnPropertyChanged(nameof(TotalDeltaLabel));
             OnPropertyChanged(nameof(HasSelectedSection));
-            OnPropertyChanged(nameof(TotalDeltaText));
-            OnPropertyChanged(nameof(TotalDeltaIsLoss));
-            OnPropertyChanged(nameof(TotalDeltaIsGain));
+            OnPropertyChanged(nameof(TotalDelta));
             OnPropertyChanged(nameof(HasSession));
             OnPropertyChanged(nameof(CanPlay));
             OnPropertyChanged(nameof(CanSeekPeak));

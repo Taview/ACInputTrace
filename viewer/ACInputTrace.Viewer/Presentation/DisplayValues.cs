@@ -82,13 +82,29 @@ public sealed record FindingDisplay(string Title, string Value)
     }
 }
 
+public enum DeltaDirection { Unavailable, Equal, Loss, Gain }
+
+public readonly record struct DeltaReadout(string Text, DeltaDirection Direction)
+{
+    public static DeltaReadout From(double? seconds)
+    {
+        if (seconds is not { } value || !double.IsFinite(value))
+            return new(UiText.NotAvailable, DeltaDirection.Unavailable);
+
+        // Classify at the same precision as the readout, so zero never looks like a gain or loss.
+        var rounded = Math.Round(value, 3, MidpointRounding.AwayFromZero);
+        var direction = rounded > 0 ? DeltaDirection.Loss : rounded < 0 ? DeltaDirection.Gain : DeltaDirection.Equal;
+        return new(rounded.ToString("+0.000;-0.000;0.000") + " s", direction);
+    }
+}
+
 public sealed record FrameReadout(
     string Speed, string GhostSpeed, string Brake, string GhostBrake, string Throttle, string GhostThrottle,
     string Steering, string Gear, string Distance, string LeftMargin, string RightMargin, string Slip,
-    string GhostSlip, string GForce, string LapDelta, string SectionDelta, string Time)
+    string GhostSlip, string GForce, DeltaReadout LapDelta, DeltaReadout SectionDelta, string Time)
 {
     public static FrameReadout Empty { get; } = new(UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable,
-        UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable);
+        UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, UiText.NotAvailable, DeltaReadout.From(null), DeltaReadout.From(null), UiText.NotAvailable);
 
     public static FrameReadout From(ReplayFrame frame, double trackLengthMeters, double time)
     {
@@ -101,10 +117,8 @@ public sealed record FrameReadout(
             $"{frame.Margins.LeftMeters:F2} m", $"{frame.Margins.RightMeters:F2} m",
             Number(frame.Motion.SideslipDegrees, "F1", "°"), Number(frame.GhostMotion?.SideslipDegrees, "F1", "°"),
             $"{Number(frame.Motion.LongitudinalG, "F2")} / {Number(frame.Motion.LateralG, "F2")}",
-            FormatDelta(frame.LapDeltaSeconds), FormatDelta(frame.SectionDeltaSeconds), TimeSpan.FromSeconds(time).ToString(@"mm\:ss\.fff"));
+            DeltaReadout.From(frame.LapDeltaSeconds), DeltaReadout.From(frame.SectionDeltaSeconds), TimeSpan.FromSeconds(time).ToString(@"mm\:ss\.fff"));
     }
-
-    public static string FormatDelta(double? seconds) => Number(seconds, "+0.000;-0.000;0.000", " s");
 
     private static string Number(double? value, string format, string suffix = "") =>
         value is { } number ? number.ToString(format) + suffix : UiText.NotAvailable;
