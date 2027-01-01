@@ -6,6 +6,7 @@
         xmlns:render="clr-namespace:ACInputTrace.Viewer.Rendering"
         xmlns:views="clr-namespace:ACInputTrace.Viewer.Views"
         Title="{x:Static resources:UiText.ACInputTraceTelemetryViewer}" Width="1450" Height="960" MinWidth="1000" MinHeight="700"
+        Icon="pack://application:,,,/ACInputTrace.Viewer;component/Resources/ACInputTrace.ico"
         WindowStartupLocation="CenterScreen" Style="{StaticResource {x:Type Window}}">
     <Grid Margin="14">
         <Grid.RowDefinitions>

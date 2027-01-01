@@ -25,6 +25,8 @@ public sealed class SessionOverviewTests
                 Assert.Equal(app.FindResource("BackgroundBrush"), grid.AlternatingRowBackground);
 
                 var window = new MainWindow();
+                Assert.NotNull(window.Icon);
+                Assert.True(window.Icon.Width > 0 && window.Icon.Height > 0);
                 foreach (var name in new[] { "PeakComparisonGrid", "SectionComparisonGrid" })
                 {
                     var comparison = Assert.IsType<DataGrid>(window.FindName(name));
