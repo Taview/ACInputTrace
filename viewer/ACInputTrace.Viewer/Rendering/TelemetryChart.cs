@@ -66,7 +66,7 @@ public sealed class TelemetryChart : LayeredDrawingSurface
             maximum = FindMaximum(selected, maximum);
             if (ghost is not null) maximum = FindMaximum(ghost, maximum);
             var minimum = trace.Signed ? -maximum : 0;
-            RenderPalette.Text(context, trace.Name, new(8, y + 5), PixelsPerDip);
+            RenderPalette.Text(context, trace.Name, new(8, y + 5), PixelsPerDip, trace.Color);
             RenderPalette.Text(context, trace.Signed ? $"±{maximum:F0}°" : $"{maximum:F0}", new(8, y + 20), PixelsPerDip);
             context.DrawLine(RenderPalette.GridPen, new(LabelWidth, y + rowHeight - 1), new(LabelWidth + PlotWidth, y + rowHeight - 1));
             if (trace.Signed)

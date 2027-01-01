@@ -33,6 +33,23 @@ public sealed class SessionOverviewTests
                     Assert.Equal(app.FindResource("TextBrush"), comparison.Foreground);
                     Assert.Equal(DataGridGridLinesVisibility.Horizontal, comparison.GridLinesVisibility);
                 }
+                foreach (var (name, brush) in new (string, string)[]
+                {
+                    ("SelectedSpeedReadout", "AccentBrush"),
+                    ("GhostSpeedReadout", "GhostBrush"),
+                    ("BrakeReadout", "BrakeBrush"),
+                    ("GhostBrakeReadout", "GhostBrush"),
+                    ("ThrottleReadout", "ThrottleBrush"),
+                    ("GhostThrottleReadout", "GhostBrush"),
+                    ("SteeringReadout", "SteeringBrush"),
+                    ("SideslipReadout", "SlipBrush"),
+                    ("GhostSideslipReadout", "GhostBrush")
+                })
+                {
+                    var readout = Assert.IsType<TextBlock>(window.FindName(name));
+                    Assert.Equal(app.FindResource(brush), readout.Foreground);
+                }
+
                 var converter = Assert.IsType<DeltaDirectionBrushConverter>(app.FindResource("DeltaDirectionBrushConverter"));
                 foreach (var (value, brush) in new (double?, string)[]
                 {

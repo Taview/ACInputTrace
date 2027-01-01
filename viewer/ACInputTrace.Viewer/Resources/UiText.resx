@@ -411,7 +411,7 @@
     <value>Time (s)</value>
   </data>
   <data name="TraceExplanation" xml:space="preserve">
-    <value>Distance axis · solid selected / dashed ghost · section delta starts at zero</value>
+    <value>Distance axis · solid selected / dashed amber ghost · section delta starts at zero</value>
   </data>
   <data name="TrackProgress" xml:space="preserve">
     <value>Track progress</value>
