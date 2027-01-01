@@ -6,7 +6,12 @@ using ACInputTrace.Core.Model;
 namespace ACInputTrace.Core.Import;
 
 public sealed record ImportIssue(string FileName, string Message);
-public sealed record ImportResult(IReadOnlyList<RecordingSession> Sessions, IReadOnlyList<ImportIssue> Issues);
+public sealed record LapCatalogEntry(int Number, string Path, LapResult? Result, int? SampleCount);
+public sealed record SessionCatalogEntry(SessionIdentity Identity, string GeometryPath,
+    TrackGeometrySource GeometrySource, double? NominalLengthMeters, string? SectionsPath,
+    IReadOnlyList<LapCatalogEntry> Laps);
+public sealed record SessionCatalog(IReadOnlyList<SessionCatalogEntry> Sessions, IReadOnlyList<ImportIssue> Issues);
+public sealed record SessionLoadResult(RecordingSession? Session, IReadOnlyList<ImportIssue> Issues);
 
 /// <summary>Groups recorder files by the exact session prefix and reports incomplete or malformed groups.</summary>
 public sealed partial class SessionImporter(AnalysisOptions options)
@@ -17,7 +22,7 @@ public sealed partial class SessionImporter(AnalysisOptions options)
     [GeneratedRegex(@"^track_geometry_(?<track>.+)_(?<layout>layout_.+|default)_\d{8}_\d{6}\.csv$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LegacyTrackPattern();
 
-    public ImportResult LoadFolder(string folder, CancellationToken cancellationToken = default)
+    public SessionCatalog DiscoverFolder(string folder, CancellationToken cancellationToken = default)
     {
         var files = Directory.EnumerateFiles(folder, "*.csv").Order(StringComparer.OrdinalIgnoreCase).ToArray();
         var byName = files.Concat(Directory.EnumerateFiles(folder, "*_track_sections.ini"))
@@ -26,8 +31,9 @@ public sealed partial class SessionImporter(AnalysisOptions options)
             .Where(item => item.Match.Success)
             .GroupBy(item => $"{item.Match.Groups["prefix"].Value}_s{item.Match.Groups["session"].Value}",
                 StringComparer.OrdinalIgnoreCase);
-        var sessions = new List<RecordingSession>();
+        var sessions = new List<SessionCatalogEntry>();
         var issues = new List<ImportIssue>();
+        var resultFiles = new Dictionary<string, Dictionary<(int Session, int Lap), ResultEntry>>(StringComparer.OrdinalIgnoreCase);
         foreach (var group in groups)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -52,65 +58,40 @@ public sealed partial class SessionImporter(AnalysisOptions options)
                 }
 
                 var identity = descriptor?.Identity ?? LegacyIdentity(group.Key, prefix, geometryPath);
-                var track = new TrackGeometry(RecordingReader.ReadTrack(geometryPath, cancellationToken), descriptor?.LengthMeters);
                 var resultsPath = byName.GetValueOrDefault(prefix + "_results.csv");
-                var results = new Dictionary<int, ResultEntry>();
-                if (resultsPath is not null)
+                if (resultsPath is not null && !resultFiles.ContainsKey(resultsPath))
                 {
                     try
                     {
-                        foreach (var result in RecordingReader.ReadResults(resultsPath, cancellationToken).Where(result => result.SessionNumber == sessionNumber))
-                            results[result.LapNumber] = result;
+                        var indexed = new Dictionary<(int Session, int Lap), ResultEntry>();
+                        foreach (var result in RecordingReader.ReadResults(resultsPath, cancellationToken))
+                            indexed[(result.SessionNumber, result.LapNumber)] = result;
+                        resultFiles[resultsPath] = indexed;
                     }
                     catch (Exception exception) when (IsInputError(exception))
                     {
                         issues.Add(new(Path.GetFileName(resultsPath), exception.Message));
+                        resultFiles[resultsPath] = new();
                     }
                 }
-
-                var laps = new List<TelemetryLap>();
+                var laps = new List<LapCatalogEntry>();
                 foreach (var item in group)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     try
                     {
-                        var lapNumber = int.Parse(item.Match.Groups["lap"].Value, CultureInfo.InvariantCulture);
-                        var samples = RecordingReader.ReadLap(item.Path, lapNumber, cancellationToken);
-                        if (samples.Count < 2) throw new FormatException("Fewer than two samples.");
-                        var result = results.GetValueOrDefault(lapNumber);
-                        if (result is not null && result.SampleCount != samples.Count)
-                        {
-                            issues.Add(new(Path.GetFileName(item.Path), "Result sample count differs; validity and completeness are unknown."));
-                            result = null;
-                        }
-                        var elapsed = Math.Max(0, samples[^1].TimeSeconds - samples[0].TimeSeconds);
-                        laps.Add(new(lapNumber, samples, result?.Result ?? new(TimeSpan.FromSeconds(elapsed), null, false), options));
+                        var number = int.Parse(item.Match.Groups["lap"].Value, CultureInfo.InvariantCulture);
+                        var result = resultsPath is null ? null : resultFiles[resultsPath].GetValueOrDefault((sessionNumber, number));
+                        laps.Add(new(number, item.Path, result?.Result, result?.SampleCount));
                     }
                     catch (Exception exception) when (IsInputError(exception))
                     {
                         issues.Add(new(Path.GetFileName(item.Path), exception.Message));
                     }
                 }
-
-                if (laps.Count == 0) continue;
-                var candidates = new CornerDetector(options).Detect(track);
-                TrackSectionMap? simulatorSections = null;
-                var sectionsPath = byName.GetValueOrDefault(group.Key + "_track_sections.ini");
-                if (sectionsPath is not null)
-                {
-                    try
-                    {
-                        simulatorSections = SectionFileReader.Read(sectionsPath, cancellationToken);
-                    }
-                    catch (Exception exception) when (IsInputError(exception))
-                    {
-                        issues.Add(new(Path.GetFileName(sectionsPath), exception.Message));
-                    }
-                }
-                sessions.Add(new(identity, track, geometrySource, Array.AsReadOnly(laps.OrderBy(lap => lap.Number).ToArray()), SectionCatalog.Create(simulatorSections, candidates))
-                {
-                    SimulatorSections = simulatorSections
-                });
+                if (laps.Count != 0)
+                    sessions.Add(new(identity, geometryPath, geometrySource, descriptor?.LengthMeters,
+                        byName.GetValueOrDefault(group.Key + "_track_sections.ini"), laps.OrderBy(lap => lap.Number).ToArray()));
             }
             catch (Exception exception) when (IsInputError(exception))
             {
@@ -119,6 +100,61 @@ public sealed partial class SessionImporter(AnalysisOptions options)
         }
         return new(Array.AsReadOnly(sessions.OrderByDescending(session => session.Identity.RecordedAt)
             .ThenByDescending(session => session.Identity.Id, StringComparer.Ordinal).ToArray()), issues.AsReadOnly());
+    }
+
+    /// <summary>Materializes exactly one session using the same import rules for selected and reference sessions.</summary>
+    public SessionLoadResult LoadSession(SessionCatalogEntry entry, CancellationToken cancellationToken = default)
+    {
+        var issues = new List<ImportIssue>();
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var track = new TrackGeometry(RecordingReader.ReadTrack(entry.GeometryPath, cancellationToken), entry.NominalLengthMeters);
+            var laps = new List<TelemetryLap>();
+            foreach (var file in entry.Laps)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    var samples = RecordingReader.ReadLap(file.Path, file.Number, cancellationToken);
+                    if (samples.Count < 2) throw new FormatException("Fewer than two samples.");
+                    var result = file.Result;
+                    if (file.SampleCount is { } count && count != samples.Count)
+                    {
+                        issues.Add(new(Path.GetFileName(file.Path), "Result sample count differs; validity and completeness are unknown."));
+                        result = null;
+                    }
+                    var elapsed = Math.Max(0, samples[^1].TimeSeconds - samples[0].TimeSeconds);
+                    laps.Add(new(file.Number, samples, result ?? new(TimeSpan.FromSeconds(elapsed), null, false), options));
+                }
+                catch (Exception exception) when (IsInputError(exception))
+                {
+                    issues.Add(new(Path.GetFileName(file.Path), exception.Message));
+                }
+            }
+
+            if (laps.Count == 0) return new(null, issues.AsReadOnly());
+            TrackSectionMap? simulatorSections = null;
+            var candidates = new CornerDetector(options).Detect(track);
+            if (entry.SectionsPath is { } path)
+            {
+                try { simulatorSections = SectionFileReader.Read(path, cancellationToken); }
+                catch (Exception exception) when (IsInputError(exception))
+                {
+                    issues.Add(new(Path.GetFileName(path), exception.Message));
+                }
+            }
+            var sections = SectionCatalog.Create(simulatorSections, candidates);
+            return new(new(entry.Identity, track, entry.GeometrySource, laps.AsReadOnly(), sections)
+            {
+                SimulatorSections = simulatorSections
+            }, issues.AsReadOnly());
+        }
+        catch (Exception exception) when (IsInputError(exception))
+        {
+            issues.Add(new(entry.Identity.Id, exception.Message));
+            return new(null, issues.AsReadOnly());
+        }
     }
 
     private static bool IsInputError(Exception exception) =>

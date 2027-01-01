@@ -169,7 +169,7 @@
     <value>Telemetry import failed.</value>
   </data>
   <data name="ImportSummary" xml:space="preserve">
-    <value>{0} session(s) loaded · {1} import issue(s)</value>
+    <value>{0} session(s) available · {1} import issue(s)</value>
   </data>
   <data name="IncludeInvalidPartialLaps" xml:space="preserve">
     <value>Include invalid / partial laps</value>
@@ -294,6 +294,18 @@
   </data>
   <data name="Rate" xml:space="preserve">
     <value>Rate</value>
+  </data>
+  <data name="ReadingCatalog" xml:space="preserve">
+    <value>Discovering sessions…</value>
+  </data>
+  <data name="ReadingGhost" xml:space="preserve">
+    <value>Reading reference lap…</value>
+  </data>
+  <data name="SessionUnavailable" xml:space="preserve">
+    <value>Selected session unavailable</value>
+  </data>
+  <data name="GhostUnavailable" xml:space="preserve">
+    <value>Reference unavailable or incompatible</value>
   </data>
   <data name="ReadingTelemetry" xml:space="preserve">
     <value>Reading telemetry…</value>

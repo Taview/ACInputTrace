@@ -1,3 +1,4 @@
+using ACInputTrace.Core.Import;
 using ACInputTrace.Core.Model;
 using ACInputTrace.Core.Playback;
 using Xunit;
@@ -7,18 +8,19 @@ namespace ACInputTrace.Tests;
 
 public sealed class GhostReferenceSelectorTests
 {
-    private static readonly GhostReferenceSelector Selector = new(new(Options));
+    private static readonly GhostReferenceSelector Selector = new(new(Options), new(Options));
 
     [Fact]
     public void PersonalBestCanComeFromAnotherCompatibleSession()
     {
         var local = Session("local", [Lap(1, 10), Lap(2, 11)]);
         var external = Session("external", [Lap(1, 8), Lap(2, 9)]);
-        var candidates = Selector.FindCandidates(local, [local, external]);
-        var best = Selector.PersonalBest(candidates);
-        Assert.Same(external, best!.Session);
-        Assert.Same(external.Laps[0], best.Lap);
+        var candidates = Selector.FindCandidates(local, [Catalog(local), Catalog(external)]);
+        var best = Selector.LoadBest(local, candidates, external);
+        Assert.Same(external, best.Reference!.Session);
+        Assert.Same(external.Laps[0], best.Reference.Lap);
         Assert.Equal(4, candidates.Count);
+        Assert.Empty(best.Issues);
     }
 
     [Fact]
@@ -26,9 +28,9 @@ public sealed class GhostReferenceSelectorTests
     {
         var local = Session("local", [Lap(1, 10), Lap(2, 11)]);
         var external = Session("external", [Lap(1, 8), Lap(2, 9)]);
-        var candidates = Selector.FindCandidates(local, [local, external]);
-        Assert.Same(local.Laps[0], Selector.SessionBest(candidates, local)!.Lap);
-        Assert.Same(external.Laps[0], Selector.PersonalBest(candidates)!.Lap);
+        var candidates = Selector.FindCandidates(local, [Catalog(local), Catalog(external)]);
+        Assert.Same(local.Laps[0], Selector.LoadBest(local, candidates.Where(candidate => candidate.Source is null)).Reference!.Lap);
+        Assert.Same(external.Laps[0], Selector.LoadBest(local, candidates, external).Reference!.Lap);
     }
 
     [Fact]
@@ -36,10 +38,8 @@ public sealed class GhostReferenceSelectorTests
     {
         var local = Session("local", [Lap(1, 8), Lap(2, 11)]);
         var external = Session("external", [Lap(1, 9)]);
-        var candidates = Selector.FindCandidates(local, [local, external]);
-        var selectedLap = local.Laps[0];
-        Assert.Same(selectedLap, Selector.PersonalBest(candidates)!.Lap);
-        Assert.Same(selectedLap, Selector.SessionBest(candidates, local)!.Lap);
+        var candidates = Selector.FindCandidates(local, [Catalog(local), Catalog(external)]);
+        Assert.Same(local.Laps[0], Selector.LoadBest(local, candidates).Reference!.Lap);
     }
 
     [Fact]
@@ -51,13 +51,12 @@ public sealed class GhostReferenceSelectorTests
         {
             Identity = new("other", null, "other-car", "track", "layout")
         };
-        var candidates = Selector.FindCandidates(local, [local, external, incompatible]);
-        Assert.Same(local.Laps[0], Selector.PersonalBest(candidates)!.Lap);
-        Assert.Contains(candidates, reference => ReferenceEquals(reference.Lap, local.Laps[1]));
-        Assert.DoesNotContain(candidates, reference => ReferenceEquals(reference.Lap, external.Laps[0]));
-        Assert.DoesNotContain(candidates, reference => ReferenceEquals(reference.Lap, external.Laps[1]));
-        Assert.Contains(candidates, reference => ReferenceEquals(reference.Lap, external.Laps[2]));
-        Assert.DoesNotContain(candidates, reference => ReferenceEquals(reference.Session, incompatible));
+        var candidates = Selector.FindCandidates(local, [Catalog(local), Catalog(external), Catalog(incompatible)]);
+        Assert.Same(local.Laps[0], Selector.LoadBest(local, candidates).Reference!.Lap);
+        Assert.Contains(candidates, reference => reference.Source is null && reference.LapNumber == 2);
+        Assert.DoesNotContain(candidates, reference => reference.Identity.Id == "external" && reference.LapNumber != 3);
+        Assert.Contains(candidates, reference => reference.Identity.Id == "external" && reference.LapNumber == 3);
+        Assert.DoesNotContain(candidates, reference => reference.Identity.Id == "other");
     }
 
     [Fact]
@@ -68,29 +67,46 @@ public sealed class GhostReferenceSelectorTests
         {
             GeometrySource = TrackGeometrySource.LegacyManual
         };
-        var candidates = Selector.FindCandidates(current, [current, incompatibleLegacy]);
-        Assert.Same(current, Selector.PersonalBest(candidates)!.Session);
-        Assert.DoesNotContain(candidates, reference => ReferenceEquals(reference.Session, incompatibleLegacy));
+        var candidates = Selector.FindCandidates(current, [Catalog(current), Catalog(incompatibleLegacy)]);
+        var best = Selector.LoadBest(current, candidates, incompatibleLegacy);
+        Assert.Same(current, best.Reference!.Session);
+        Assert.NotEmpty(best.Issues);
     }
 
     [Fact]
     public void SingleValidLapIsAnAutomaticReference()
     {
         var local = Session("local", [Lap(1, 8), Lap(2, 5, valid: false)]);
-        var candidates = Selector.FindCandidates(local, [local]);
-        Assert.Same(local.Laps[0], Selector.PersonalBest(candidates)!.Lap);
-        Assert.Same(local.Laps[0], Selector.SessionBest(candidates, local)!.Lap);
+        var candidates = Selector.FindCandidates(local, []);
+        Assert.Same(local.Laps[0], Selector.LoadBest(local, candidates).Reference!.Lap);
     }
 
     [Fact]
     public void NoValidCompleteLapHasNoAutomaticReference()
     {
         var local = Session("local", [Lap(1, 8, valid: false), Lap(2, 5, complete: false)]);
-        var candidates = Selector.FindCandidates(local, [local]);
-        Assert.Null(Selector.PersonalBest(candidates));
-        Assert.Null(Selector.SessionBest(candidates, local));
+        var candidates = Selector.FindCandidates(local, []);
+        Assert.Null(Selector.LoadBest(local, candidates).Reference);
+    }
+
+    [Fact]
+    public void ManualSelectionReusesLoadedReferenceSession()
+    {
+        var local = Session("local", [Lap(1, 10)]);
+        var external = Session("external", [Lap(1, 8), Lap(2, 9)]);
+        var candidates = Selector.FindCandidates(local, [Catalog(external)]);
+        var candidate = candidates.Single(reference => reference.Identity.Id == "external" && reference.LapNumber == 2);
+        // Catalog paths are intentionally empty. No disk reads should occur for a cached session.
+        var reference = Selector.LoadReference(local, candidate, external);
+        Assert.Same(external, reference.Reference!.Session);
+        Assert.Same(external.Laps[1], reference.Reference.Lap);
+        Assert.Empty(reference.Issues);
     }
 
     private static RecordingSession Session(string id, IReadOnlyList<TelemetryLap> laps) =>
         new(new(id, null, "car", "track", "layout"), Circle(), TrackGeometrySource.SessionMatched, laps, []);
+
+    private static SessionCatalogEntry Catalog(RecordingSession session) =>
+        new(session.Identity, "", session.GeometrySource, session.Track.LengthMeters, null,
+            session.Laps.Select(lap => new LapCatalogEntry(lap.Number, "", lap.Result, lap.Samples.Count)).ToArray());
 }

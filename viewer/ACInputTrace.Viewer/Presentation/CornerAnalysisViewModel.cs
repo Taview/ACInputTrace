@@ -33,7 +33,7 @@ public sealed class CornerAnalysisViewModel(SectionAnalyzer analyzer) : Observab
 
     public void Update(SessionAnalysis? report, TelemetryLap? selected, TelemetryLap? ghost, TrackSection selectedSection, RecordingSession? referenceSession = null)
     {
-        if (!ReferenceEquals(report, analysis)) externalMeasurements.Clear();
+        if (!ReferenceEquals(report, analysis) || !ReferenceEquals(ghost, ghostLap)) externalMeasurements.Clear();
         analysis = report;
         selectedLap = selected;
         ghostLap = ghost;

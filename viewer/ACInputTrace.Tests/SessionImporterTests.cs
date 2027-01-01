@@ -27,7 +27,7 @@ public sealed class SessionImporterTests : IDisposable
             "session,lap,lap_time,valid,complete,samples\n0,1,00:00:01.000,1,1,3\n");
         // This other recorder session must not steal s0's geometry.
         WriteLap(Prefix + "_s1", 1);
-        var result = new SessionImporter(Options).LoadFolder(folder);
+        var result = LoadTestFolder(new SessionImporter(Options));
         var session = Assert.Single(result.Sessions);
         Assert.Equal(SessionId, session.Identity.Id);
         Assert.Equal(TrackGeometrySource.SessionMatched, session.GeometrySource);
@@ -47,7 +47,7 @@ public sealed class SessionImporterTests : IDisposable
             Path.Combine(folder, "track_geometry_track_default_20261229_120000.csv"));
         WriteLap(SessionId, 1);
 
-        var result = new SessionImporter(Options).LoadFolder(folder);
+        var result = LoadTestFolder(new SessionImporter(Options));
 
         Assert.Equal(TrackGeometrySource.LegacyManual, Assert.Single(result.Sessions).GeometrySource);
     }
@@ -70,19 +70,22 @@ public sealed class SessionImporterTests : IDisposable
         WriteAlignedLap(legacyId, legacyPrefix, 8);
         WriteAlignedLap(currentId, currentPrefix, 10);
 
-        var imported = new SessionImporter(Options).LoadFolder(folder);
-        Assert.Empty(imported.Issues);
-        var current = imported.Sessions.Single(session => session.Identity.Id == currentId);
-        var legacy = imported.Sessions.Single(session => session.Identity.Id == legacyId);
+        var importer = new SessionImporter(Options);
+        var catalog = importer.DiscoverFolder(folder);
+        Assert.Empty(catalog.Issues);
+        var current = importer.LoadSession(catalog.Sessions.Single(session => session.Identity.Id == currentId)).Session!;
+        var legacy = catalog.Sessions.Single(session => session.Identity.Id == legacyId);
         Assert.Equal(carId, legacy.Identity.CarId);
         Assert.Equal(trackId, legacy.Identity.TrackId);
         Assert.Equal(layout, legacy.Identity.Layout);
         Assert.Equal(TrackGeometrySource.LegacyManual, legacy.GeometrySource);
 
-        var selector = new GhostReferenceSelector(new(Options));
-        var candidates = selector.FindCandidates(current, imported.Sessions);
-        Assert.Same(legacy, selector.PersonalBest(candidates)!.Session);
-        Assert.Same(current, selector.SessionBest(candidates, current)!.Session);
+        var selector = new GhostReferenceSelector(new(Options), importer);
+        var candidates = selector.FindCandidates(current, catalog.Sessions);
+        var best = selector.LoadBest(current, candidates);
+        Assert.Empty(best.Issues);
+        Assert.Equal(legacyId, best.Reference!.Session.Identity.Id);
+        Assert.Same(current, selector.LoadBest(current, candidates.Where(candidate => candidate.Source is null)).Reference!.Session);
     }
 
     [Fact]
@@ -94,7 +97,7 @@ public sealed class SessionImporterTests : IDisposable
         File.Move(path, Path.Combine(folder, "track_geometry_track_layout_short_20261229_120000.csv"));
         WriteLap(SessionId, 1);
 
-        var imported = new SessionImporter(Options).LoadFolder(folder);
+        var imported = LoadTestFolder(new SessionImporter(Options));
         Assert.Empty(imported.Sessions);
         Assert.Single(imported.Issues);
     }
@@ -105,7 +108,7 @@ public sealed class SessionImporterTests : IDisposable
         WriteGeometry(SessionId);
         WriteLap(SessionId, 1);
         File.WriteAllText(Path.Combine(folder, SessionId + "_lap_002.csv"), "lap,time\n2,invalid\n");
-        var result = new SessionImporter(Options).LoadFolder(folder);
+        var result = LoadTestFolder(new SessionImporter(Options));
         Assert.Single(Assert.Single(result.Sessions).Laps);
         Assert.Single(result.Issues);
     }
@@ -117,7 +120,7 @@ public sealed class SessionImporterTests : IDisposable
         WriteLap(SessionId, 1);
         File.WriteAllText(Path.Combine(folder, Prefix + "_results.csv"),
             "session,lap,lap_time,valid,complete,samples\n0,1,00:00:01.000,1,1,10\n");
-        var result = new SessionImporter(Options).LoadFolder(folder);
+        var result = LoadTestFolder(new SessionImporter(Options));
         Assert.Null(Assert.Single(result.Sessions).BestLap);
         Assert.Single(result.Issues);
     }
@@ -131,7 +134,7 @@ public sealed class SessionImporterTests : IDisposable
         WriteLap(SessionId, 1);
         WriteLap(otherId, 1);
         var importer = new SessionImporter(Options);
-        var before = importer.LoadFolder(folder).Sessions.Single(session => session.Identity.Id == SessionId);
+        var before = LoadTestFolder(importer).Sessions.Single(session => session.Identity.Id == SessionId);
         Assert.Null(before.SimulatorSections);
 
         File.WriteAllText(Path.Combine(folder, SessionId + "_track_sections.ini"),
@@ -154,7 +157,7 @@ public sealed class SessionImporterTests : IDisposable
         // A similarly named but unrelated sidecar is never associated.
         File.WriteAllText(Path.Combine(folder, "other_s1_track_sections.ini"), "not an INI");
 
-        var imported = importer.LoadFolder(folder);
+        var imported = LoadTestFolder(importer);
 
         Assert.Empty(imported.Issues);
         var matched = imported.Sessions.Single(session => session.Identity.Id == SessionId);
@@ -186,12 +189,70 @@ public sealed class SessionImporterTests : IDisposable
         var filename = SessionId + "_track_sections.ini";
         File.WriteAllText(Path.Combine(folder, filename), contents);
 
-        var imported = new SessionImporter(Options).LoadFolder(folder);
+        var imported = LoadTestFolder(new SessionImporter(Options));
 
         var session = Assert.Single(imported.Sessions);
         Assert.Single(session.Laps);
         Assert.Null(session.SimulatorSections);
         Assert.Equal(filename, Assert.Single(imported.Issues).FileName);
+    }
+
+    [Fact]
+    public void LargeCatalogLoadsOnlySelectedAndPersonalBestSessions()
+    {
+        const int count = 100;
+        using (var results = new StreamWriter(Path.Combine(folder, Prefix + "_results.csv")))
+        {
+            results.WriteLine("session,lap,lap_time,valid,complete,samples");
+            for (var index = 0; index < count; index++)
+            {
+                var id = $"{Prefix}_s{index}";
+                File.WriteAllText(Path.Combine(folder, id + "_session.csv"),
+                    $"recorded_at,session,car_id,track_id,layout,track_length_m\n20261229_120000,{index},car,track,layout_test,628.319\n");
+                var seconds = index == 1 ? 1 : 2;
+                results.WriteLine($"{index},1,00:00:0{seconds}.000,1,1,3");
+                if (index <= 1)
+                {
+                    WriteGeometry(id);
+                    WriteLap(id, 1);
+                    WriteLap(id, 2);
+                }
+                else
+                {
+                    // These files must not be opened during catalog discovery or PB resolution.
+                    File.WriteAllText(Path.Combine(folder, id + "_track_geometry.csv"), "malformed geometry");
+                    File.WriteAllText(Path.Combine(folder, id + "_lap_001.csv"), "malformed lap");
+                }
+            }
+        }
+
+        var importer = new SessionImporter(Options);
+        var catalog = importer.DiscoverFolder(folder);
+        Assert.Equal(count, catalog.Sessions.Count);
+        Assert.Empty(catalog.Issues);
+        var selected = importer.LoadSession(catalog.Sessions.Single(entry => entry.Identity.Id == SessionId));
+        Assert.Empty(selected.Issues);
+        Assert.Equal(2, selected.Session!.Laps.Count);
+
+        var selector = new GhostReferenceSelector(new(Options), importer);
+        var candidates = selector.FindCandidates(selected.Session, catalog.Sessions);
+        var best = selector.LoadBest(selected.Session, candidates);
+        Assert.Empty(best.Issues);
+        Assert.Equal(Prefix + "_s1", best.Reference!.Session.Identity.Id);
+        Assert.Equal(2, best.Reference.Session.Laps.Count);
+
+        // A later explicit selection exposes the deferred import error.
+        var broken = importer.LoadSession(catalog.Sessions.Single(entry => entry.Identity.Id == Prefix + "_s2"));
+        Assert.Null(broken.Session);
+        Assert.NotEmpty(broken.Issues);
+    }
+
+    private (IReadOnlyList<RecordingSession> Sessions, IReadOnlyList<ImportIssue> Issues) LoadTestFolder(SessionImporter importer)
+    {
+        var catalog = importer.DiscoverFolder(folder);
+        var loaded = catalog.Sessions.Select(entry => importer.LoadSession(entry)).ToArray();
+        return (loaded.Select(result => result.Session).OfType<RecordingSession>().ToArray(),
+            catalog.Issues.Concat(loaded.SelectMany(result => result.Issues)).ToArray());
     }
 
     private void WriteGeometry(string sessionId)

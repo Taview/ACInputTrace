@@ -7,8 +7,10 @@ namespace ACInputTrace.Viewer.Presentation;
 
 public sealed record LapChoice(TelemetryLap Lap)
 {
-    public string Label => $"{ShortLabel} · {Lap.Result.Time:mm\\:ss\\.fff}";
-    public string ShortLabel => $"L{Lap.Number}{(Lap.Result.IsReferenceEligible ? "" : "*")}";
+    public string Label => Describe(Lap.Number, Lap.Result);
+    public string ShortLabel => ShortName(Lap.Number, Lap.Result);
+    public static string Describe(int number, LapResult result) => $"{ShortName(number, result)} · {result.Time:mm\\:ss\\.fff}";
+    private static string ShortName(int number, LapResult result) => $"L{number}{(result.IsReferenceEligible ? "" : "*")}";
 }
 
 /// <summary>Preserves numeric values for sorting; display formatting never determines order.</summary>

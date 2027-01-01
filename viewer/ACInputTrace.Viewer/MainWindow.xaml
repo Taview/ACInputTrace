@@ -31,7 +31,7 @@
             </StackPanel>
         </DockPanel>
 
-        <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="10" Margin="0,0,0,10">
+        <Border Grid.Row="1" IsEnabled="{Binding Import.CanSelect}" Style="{StaticResource Panel}" Padding="10" Margin="0,0,0,10">
             <StackPanel>
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Left" Text="{x:Static resources:UiText.Session}" VerticalAlignment="Center" Margin="4,0,8,0"/>
@@ -72,7 +72,7 @@
             </StackPanel>
         </Border>
 
-        <TabControl Grid.Row="2" SelectedIndex="{Binding WorkspaceTabIndex, Mode=TwoWay}">
+        <TabControl Grid.Row="2" IsEnabled="{Binding Import.CanSelect}" SelectedIndex="{Binding WorkspaceTabIndex, Mode=TwoWay}">
             <TabItem Header="{x:Static resources:UiText.SessionOverview}">
                 <views:SessionOverview/>
             </TabItem>
@@ -147,7 +147,7 @@
                             </DockPanel>
                         </Border>
 
-                        <Border Grid.Row="1" Style="{StaticResource Panel}" Margin="0,8,0,0" Padding="10">
+                        <Border Grid.Row="1" IsEnabled="{Binding Import.CanSelect}" Style="{StaticResource Panel}" Margin="0,8,0,0" Padding="10">
                             <StackPanel>
                                 <Grid Margin="0,0,0,5">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="84"/><ColumnDefinition Width="*"/><ColumnDefinition Width="84"/></Grid.ColumnDefinitions>
@@ -176,7 +176,7 @@
                     <GridSplitter Grid.Row="1" Grid.Column="0" Style="{StaticResource PaneSplitter}"
                                   ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"/>
 
-                    <TabControl Grid.Row="2" SelectedIndex="{Binding ReplayTabIndex, Mode=TwoWay}" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}">
+                    <TabControl Grid.Row="2" IsEnabled="{Binding Import.CanSelect}" SelectedIndex="{Binding ReplayTabIndex, Mode=TwoWay}" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}">
                         <TabItem Header="{x:Static resources:UiText.SynchronizedTraces}">
                             <DockPanel Background="{StaticResource PanelBrush}">
                                 <TextBlock DockPanel.Dock="Top" Text="{x:Static resources:UiText.TraceExplanation}"

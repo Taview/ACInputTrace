@@ -1,5 +1,6 @@
 using ACInputTrace.Core.Analysis;
 using ACInputTrace.Core.Model;
+using ACInputTrace.Core.Import;
 using ACInputTrace.Core.Playback;
 using ACInputTrace.Viewer.Resources;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -10,8 +11,10 @@ namespace ACInputTrace.Viewer.Presentation;
 public sealed class ViewerViewModel : ObservableObject
 {
     private readonly GhostReferenceSelector ghostSelector;
-    private IReadOnlyList<GhostReference> ghostCandidates = [];
-    private IReadOnlyDictionary<RecordingSession, SessionAnalysis> sessionAnalyses = new Dictionary<RecordingSession, SessionAnalysis>();
+    private readonly CancellationToken cancellationToken;
+    private IReadOnlyList<GhostCandidate> ghostCandidates = [];
+    private SessionCatalogEntry? selectedSession;
+    private RecordingSession? referenceSession;
     private SessionAnalysis? sessionAnalysis;
     private bool rankBySelectedLap;
     private RecordingSession? session;
@@ -28,12 +31,13 @@ public sealed class ViewerViewModel : ObservableObject
     private int replayTabIndex;
 
     public ViewerViewModel(SessionImportViewModel import, ReplayViewModel replay,
-        CornerAnalysisViewModel cornerAnalysis, GhostReferenceSelector ghostSelector)
+        CornerAnalysisViewModel cornerAnalysis, GhostReferenceSelector ghostSelector, CancellationToken cancellationToken = default)
     {
         Import = import;
         Replay = replay;
         CornerAnalysis = cornerAnalysis;
         this.ghostSelector = ghostSelector;
+        this.cancellationToken = cancellationToken;
         UseFastestSectionCommand = new RelayCommand(UseFastestSection, () => CornerAnalysis.FastestLap is not null);
         ReviewCornerCommand = new RelayCommand<CornerReview>(review =>
         {
@@ -61,7 +65,7 @@ public sealed class ViewerViewModel : ObservableObject
     }
     public bool IsReplaySelected => WorkspaceTabIndex == ReplayWorkspaceTabIndex;
     public int ReplayTabIndex { get => replayTabIndex; set => SetProperty(ref replayTabIndex, value); }
-    public IReadOnlyList<RecordingSession> Sessions { get; private set; } = [];
+    public IReadOnlyList<SessionCatalogEntry> Sessions { get; private set; } = [];
     public IReadOnlyList<LapChoice> LapChoices { get; private set; } = [];
     public IReadOnlyList<GhostChoice> GhostChoices { get; private set; } = [];
     public IReadOnlyList<TrackSection> Sections { get; private set; } = [];
@@ -91,51 +95,69 @@ public sealed class ViewerViewModel : ObservableObject
         session.GeometrySource == TrackGeometrySource.SessionMatched ? UiText.SessionMatchedGeometry : UiText.LegacyManualGeometry)
         + string.Format(UiText.SectionPeakSummaryFormat, session.Sections.Count(section => section.Number != 0),
             session.Sections.Sum(section => section.Peaks.Count));
-    public RecordingSession? SelectedSession
+    public SessionCatalogEntry? SelectedSession
     {
-        get => session;
+        get => selectedSession;
         set
         {
-            if (value is null || ReferenceEquals(session, value)) return;
-            changingSession = true;
-            session = value;
-            sessionAnalysis = sessionAnalyses.GetValueOrDefault(value);
-            SectionChoices = value.Sections.Select(section => new SectionChoice(section)).ToArray();
-            Overview = sessionAnalysis is { } report ? new(report) : null;
-            LapChoices = value.Laps.OrderBy(lap => lap.Number).Select(lap => new LapChoice(lap)).ToArray();
-            ghostCandidates = ghostSelector.FindCandidates(value, Sessions);
-            GhostChoices = ghostCandidates
-                .OrderByDescending(reference => ReferenceEquals(reference.Session, value))
-                .ThenByDescending(reference => reference.Session.Identity.RecordedAt)
-                .ThenBy(reference => reference.Session.Identity.Id, StringComparer.Ordinal)
-                .ThenBy(reference => reference.Lap.Number)
-                .Select(reference => GhostChoice.From(reference, value))
-                .Prepend(GhostChoice.Off).Prepend(GhostChoice.SessionBest).Prepend(GhostChoice.PersonalBest).ToArray();
-            Sections = value.Sections;
-            var initialLap = value.BestLap ?? value.Laps[0];
-            selectedLap = LapChoices.First(choice => ReferenceEquals(choice.Lap, initialLap));
-            selectedGhost = selectedGhost?.Mode switch
-            {
-                GhostChoiceMode.AutomaticSessionBest => GhostChoice.SessionBest,
-                GhostChoiceMode.Off => GhostChoice.Off,
-                _ => GhostChoice.PersonalBest
-            };
-            section = TrackSection.FullCircuit;
-            OnPropertyChanged(nameof(SelectedSession));
-            OnPropertyChanged(nameof(LapChoices));
-            OnPropertyChanged(nameof(GhostChoices));
-            OnPropertyChanged(nameof(Sections));
-            OnPropertyChanged(nameof(SectionChoices));
-            OnPropertyChanged(nameof(SelectedLap));
-            OnPropertyChanged(nameof(SelectedGhost));
-            OnPropertyChanged(nameof(SelectedSection));
-            OnPropertyChanged(nameof(SelectedSectionLabel));
-            OnPropertyChanged(nameof(SessionSummary));
-            OnPropertyChanged(nameof(Overview));
-            changingSession = false;
-            UpdateOverviewSelection();
-            RebuildTimeline(null);
+            if (changingSession || Import.IsBusy || value is null || ReferenceEquals(selectedSession, value)) return;
+            _ = SelectSessionAsync(value);
         }
+    }
+
+    private async Task<bool> SelectSessionAsync(SessionCatalogEntry entry)
+    {
+        var loaded = await Import.LoadSessionAsync(entry, cancellationToken);
+        if (loaded is null)
+        {
+            OnPropertyChanged(nameof(SelectedSession));
+            return false;
+        }
+
+        changingSession = true;
+        var value = loaded.Session;
+        // The catalog contains no telemetry. Only the selected and reference sessions own lap samples.
+        selectedSession = entry;
+        session = value;
+        referenceSession = null;
+        activeGhost = null;
+        sessionAnalysis = loaded.Analysis;
+        SectionChoices = value.Sections.Select(section => new SectionChoice(section)).ToArray();
+        Overview = new(loaded.Analysis);
+        LapChoices = value.Laps.OrderBy(lap => lap.Number).Select(lap => new LapChoice(lap)).ToArray();
+        ghostCandidates = ghostSelector.FindCandidates(value, Sessions);
+        GhostChoices = ghostCandidates
+            .OrderByDescending(reference => reference.Source is null)
+            .ThenByDescending(reference => reference.Identity.RecordedAt)
+            .ThenBy(reference => reference.Identity.Id, StringComparer.Ordinal)
+            .ThenBy(reference => reference.LapNumber)
+            .Select(GhostChoice.From)
+            .Prepend(GhostChoice.Off).Prepend(GhostChoice.SessionBest).Prepend(GhostChoice.PersonalBest).ToArray();
+        Sections = value.Sections;
+        var initialLap = value.BestLap ?? value.Laps[0];
+        selectedLap = LapChoices.First(choice => ReferenceEquals(choice.Lap, initialLap));
+        selectedGhost = selectedGhost?.Mode switch
+        {
+            GhostChoiceMode.AutomaticSessionBest => GhostChoice.SessionBest,
+            GhostChoiceMode.Off => GhostChoice.Off,
+            _ => GhostChoice.PersonalBest
+        };
+        section = TrackSection.FullCircuit;
+        OnPropertyChanged(nameof(SelectedSession));
+        OnPropertyChanged(nameof(LapChoices));
+        OnPropertyChanged(nameof(GhostChoices));
+        OnPropertyChanged(nameof(Sections));
+        OnPropertyChanged(nameof(SectionChoices));
+        OnPropertyChanged(nameof(SelectedLap));
+        OnPropertyChanged(nameof(SelectedGhost));
+        OnPropertyChanged(nameof(SelectedSection));
+        OnPropertyChanged(nameof(SelectedSectionLabel));
+        OnPropertyChanged(nameof(SessionSummary));
+        OnPropertyChanged(nameof(Overview));
+        UpdateOverviewSelection();
+        changingSession = false;
+        await ResolveGhostAsync(null);
+        return true;
     }
 
     public LapChoice? SelectedLap
@@ -143,7 +165,7 @@ public sealed class ViewerViewModel : ObservableObject
         get => selectedLap;
         set
         {
-            if (changingSession || value is null || value == selectedLap) return;
+            if (changingSession || Import.IsBusy || value is null || value == selectedLap) return;
             var progress = Replay.Frame?.Selected.Progress;
             selectedLap = value;
             OnPropertyChanged();
@@ -157,10 +179,10 @@ public sealed class ViewerViewModel : ObservableObject
         get => selectedGhost;
         set
         {
-            if (changingSession || value is null || value == selectedGhost) return;
+            if (changingSession || Import.IsBusy || value is null || value == selectedGhost) return;
             selectedGhost = value;
             OnPropertyChanged();
-            RebuildTimeline(Replay.Frame?.Selected.Progress);
+            _ = ResolveGhostAsync(Replay.Frame?.Selected.Progress);
         }
     }
 
@@ -169,7 +191,7 @@ public sealed class ViewerViewModel : ObservableObject
         get => section;
         set
         {
-            if (changingSession || value is null || value == section) return;
+            if (changingSession || Import.IsBusy || value is null || value == section) return;
             section = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(SelectedSectionLabel));
@@ -177,16 +199,29 @@ public sealed class ViewerViewModel : ObservableObject
         }
     }
 
-    private void ApplyImport(LoadedSessions? loaded)
+    private async Task ApplyImport(SessionCatalog catalog)
     {
-        if (loaded is { Result.Sessions.Count: > 0 })
+        if (catalog.Sessions.Count == 0) return;
+        var previous = Sessions;
+        Sessions = catalog.Sessions;
+        changingSession = true;
+        OnPropertyChanged(nameof(Sessions));
+        changingSession = false;
+        foreach (var entry in Sessions)
         {
-            sessionAnalyses = loaded.Analyses;
-            Sessions = loaded.Result.Sessions;
-            OnPropertyChanged(nameof(Sessions));
-            SelectedSession = Sessions[0];
+            if (cancellationToken.IsCancellationRequested) break;
+            if (await SelectSessionAsync(entry))
+            {
+                WorkspaceTabIndex = OverviewTabIndex;
+                return;
+            }
         }
-        if (Replay.HasSession) WorkspaceTabIndex = OverviewTabIndex;
+        // Keep the previous working selection when the new folder has no loadable sessions.
+        Sessions = previous;
+        changingSession = true;
+        OnPropertyChanged(nameof(Sessions));
+        OnPropertyChanged(nameof(SelectedSession));
+        changingSession = false;
     }
 
     public void UseFastestSection()
@@ -198,7 +233,7 @@ public sealed class ViewerViewModel : ObservableObject
     public void ReviewCorner(CornerReview review)
     {
         var lap = LapChoices.FirstOrDefault(choice => ReferenceEquals(choice.Lap, review.Lap));
-        if (lap is null || !Sections.Contains(review.Section)) return;
+        if (session is null || Import.IsBusy || lap is null || !Sections.Contains(review.Section)) return;
         selectedLap = lap;
         selectedGhost = FindManualGhost(review.Reference);
         section = review.Section;
@@ -207,33 +242,82 @@ public sealed class ViewerViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedSection));
         OnPropertyChanged(nameof(SelectedSectionLabel));
         UpdateOverviewSelection();
+        SetGhostReference(review.Reference is { } reference ? new(session, reference) : null);
+        Import.ClearGhostIssues();
         RebuildTimeline(section.EntryProgress);
         WorkspaceTabIndex = ReplayWorkspaceTabIndex;
         ReplayTabIndex = SynchronizedTracesTabIndex;
     }
 
     private GhostChoice FindManualGhost(TelemetryLap? lap) => lap is null ? GhostChoice.Off :
-        GhostChoices.FirstOrDefault(choice => ReferenceEquals(choice.Reference?.Lap, lap)) ?? GhostChoice.Off;
+        GhostChoices.FirstOrDefault(choice => choice.Reference is { Source: null } candidate &&
+            candidate.LapNumber == lap.Number) ?? GhostChoice.Off;
 
-    private void ResolveGhost(RecordingSession current)
+    private async Task ResolveGhostAsync(double? progress)
     {
+        if (session is not { } current) return;
+        var choice = selectedGhost;
+        var mode = choice?.Mode;
+        GhostReference? resolved = null;
+        GhostCandidate[] candidates = mode switch
+        {
+            GhostChoiceMode.AutomaticPersonalBest => ghostCandidates.Where(candidate => candidate.Result.IsReferenceEligible).ToArray(),
+            GhostChoiceMode.AutomaticSessionBest => ghostCandidates.Where(candidate => candidate.Source is null && candidate.Result.IsReferenceEligible).ToArray(),
+            GhostChoiceMode.RecordedLap when choice!.Reference is { } reference => [reference],
+            _ => Array.Empty<GhostCandidate>()
+        };
+
+        if (candidates.FirstOrDefault() is { } candidate)
+        {
+            if (candidate.Source is null)
+            {
+                Import.ClearGhostIssues();
+                if (current.Laps.FirstOrDefault(lap => lap.Number == candidate.LapNumber) is { } local)
+                    resolved = new(current, local);
+            }
+            else
+            {
+                // Hold at most one external session; reference changes replace it, not append to a cache.
+                var cached = referenceSession?.Identity.Id == candidate.Identity.Id ? referenceSession : null;
+                if (cached is null)
+                {
+                    referenceSession = null;
+                    activeGhost = null;
+                    GhostSummary = UiText.ReadingGhost;
+                    OnPropertyChanged(nameof(GhostSummary));
+                    RebuildTimeline(progress);
+                }
+                resolved = await Import.LoadGhostAsync(() => mode == GhostChoiceMode.RecordedLap
+                    ? ghostSelector.LoadReference(current, candidate, cached, cancellationToken)
+                    : ghostSelector.LoadBest(current, candidates, cached, cancellationToken));
+                referenceSession = resolved is { } external && !ReferenceEquals(external.Session, current)
+                    ? external.Session : null;
+            }
+        }
+        else Import.ClearGhostIssues();
+
+        if (cancellationToken.IsCancellationRequested) return;
+        SetGhostReference(resolved);
+        RebuildTimeline(progress);
+    }
+
+    private void SetGhostReference(GhostReference? reference)
+    {
+        activeGhost = reference;
+        if (session is not { } current) return;
         var mode = selectedGhost?.Mode;
         if (mode is GhostChoiceMode.AutomaticPersonalBest or GhostChoiceMode.AutomaticSessionBest)
         {
-            var sessionOnly = mode == GhostChoiceMode.AutomaticSessionBest;
-            activeGhost = sessionOnly
-                ? ghostSelector.SessionBest(ghostCandidates, current)
-                : ghostSelector.PersonalBest(ghostCandidates);
-            var label = sessionOnly ? UiText.SessionBest : UiText.PersonalBest;
-            GhostSummary = activeGhost is { } reference
+            var label = mode == GhostChoiceMode.AutomaticSessionBest ? UiText.SessionBest : UiText.PersonalBest;
+            GhostSummary = reference is not null
                 ? string.Format(UiText.GhostSummaryFormat, label, GhostChoice.Describe(reference, current))
                 : string.Format(UiText.NoValidGhost, label);
         }
         else
         {
-            activeGhost = selectedGhost?.Reference;
-            GhostSummary = activeGhost is { } reference
-                ? string.Format(UiText.ManualGhostSummary, GhostChoice.Describe(reference, current)) : UiText.GhostOff;
+            GhostSummary = reference is not null
+                ? string.Format(UiText.ManualGhostSummary, GhostChoice.Describe(reference, current))
+                : mode == GhostChoiceMode.RecordedLap ? UiText.GhostUnavailable : UiText.GhostOff;
         }
         OnPropertyChanged(nameof(GhostSummary));
     }
@@ -255,7 +339,6 @@ public sealed class ViewerViewModel : ObservableObject
     private void RebuildTimeline(double? progress)
     {
         if (session is null || selectedLap?.Lap is not { } lap) return;
-        ResolveGhost(session);
         Replay.Load(session, lap, activeGhost?.Lap, section, progress, activeGhost?.Session);
         UpdateSectionAnalysis();
     }

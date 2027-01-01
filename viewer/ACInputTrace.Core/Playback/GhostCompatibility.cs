@@ -8,14 +8,14 @@ public sealed class GhostCompatibility(AnalysisOptions options)
 {
     private const int GeometryProbeCount = 8;
 
+    public static bool MatchesIdentity(SessionIdentity identity, SessionIdentity other) =>
+        SameKnownId(identity.CarId, other.CarId) && SameKnownId(identity.TrackId, other.TrackId) &&
+        string.Equals(identity.Layout, other.Layout, StringComparison.OrdinalIgnoreCase);
+
     public bool CanCompare(RecordingSession selected, RecordingSession reference)
     {
         if (ReferenceEquals(selected, reference)) return true;
-        var identity = selected.Identity;
-        var other = reference.Identity;
-        if (!SameKnownId(identity.CarId, other.CarId) || !SameKnownId(identity.TrackId, other.TrackId) ||
-            !string.Equals(identity.Layout, other.Layout, StringComparison.OrdinalIgnoreCase))
-            return false;
+        if (!MatchesIdentity(selected.Identity, reference.Identity)) return false;
         if (Math.Abs(selected.Track.LengthMeters - reference.Track.LengthMeters) > options.MaximumGhostTrackLengthDifferenceMeters)
             return false;
 

@@ -3,6 +3,7 @@ using ACInputTrace.Core.Analysis;
 using ACInputTrace.Core.Configuration;
 using ACInputTrace.Core.Import;
 using ACInputTrace.Core.Model;
+using ACInputTrace.Core.Playback;
 using ACInputTrace.Viewer.Resources;
 using ACInputTrace.Viewer.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -10,7 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace ACInputTrace.Viewer.Presentation;
 
-public sealed record LoadedSessions(ImportResult Result, IReadOnlyDictionary<RecordingSession, SessionAnalysis> Analyses);
+public sealed record LoadedSession(RecordingSession Session, SessionAnalysis Analysis);
 
 /// <summary>Owns telemetry-folder selection, import progress and last-folder recovery.</summary>
 public sealed class SessionImportViewModel : ObservableObject
@@ -21,6 +22,11 @@ public sealed class SessionImportViewModel : ObservableObject
     private readonly IViewerDialogs dialogs;
     private ViewerSettings settings = new();
     private bool isBusy;
+    private IReadOnlyList<ImportIssue> catalogIssues = [];
+    private IReadOnlyList<ImportIssue> sessionIssues = [];
+    private IReadOnlyList<ImportIssue> ghostIssues = [];
+    private int sessionCount;
+    private string? settingsWriteError;
     private string status = UiText.OpenFolderPrompt;
     private string details = "";
 
@@ -39,7 +45,19 @@ public sealed class SessionImportViewModel : ObservableObject
     public IAsyncRelayCommand OpenFolderCommand { get; }
     public IRelayCommand ShowDetailsCommand { get; }
     public event Action? Loading;
-    public event Action<LoadedSessions?>? Completed;
+    public event Func<SessionCatalog, Task>? Completed;
+
+    public bool IsBusy
+    {
+        get => isBusy;
+        private set
+        {
+            if (!SetProperty(ref isBusy, value)) return;
+            OnPropertyChanged(nameof(CanSelect));
+            OpenFolderCommand.NotifyCanExecuteChanged();
+        }
+    }
+    public bool CanSelect => !IsBusy;
 
     public string Status { get => status; private set => SetProperty(ref status, value); }
     public string Details { get => details; private set => SetProperty(ref details, value); }
@@ -74,46 +92,103 @@ public sealed class SessionImportViewModel : ObservableObject
 
     private async Task LoadAsync(string folder, string? settingsError, CancellationToken cancellationToken)
     {
-        if (isBusy) return;
-        isBusy = true;
-        OpenFolderCommand.NotifyCanExecuteChanged();
-        Loading?.Invoke();
-        Status = UiText.ReadingTelemetry;
-        Details = "";
-        LoadedSessions? loaded = null;
+        if (IsBusy) return;
+        BeginLoading(UiText.ReadingCatalog);
+        SessionCatalog? catalog = null;
         try
         {
-            loaded = await Task.Run(() =>
-            {
-                var imported = importer.LoadFolder(folder, cancellationToken);
-                var reports = imported.Sessions.ToDictionary(recording => recording,
-                    recording => analyzer.Analyze(recording, cancellationToken));
-                return new LoadedSessions(imported, reports);
-            }, cancellationToken);
+            catalog = await Task.Run(() => importer.DiscoverFolder(folder, cancellationToken), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            Status = string.Format(UiText.ImportSummary, loaded.Result.Sessions.Count, loaded.Result.Issues.Count);
-            Details = string.Join(Environment.NewLine, loaded.Result.Issues.Select(issue => $"{issue.FileName}: {issue.Message}"));
-            if (loaded.Result.Sessions.Count == 0 && loaded.Result.Issues.Count == 0)
-                Details = UiText.NoRecorderFiles;
+            catalogIssues = catalog.Issues;
+            sessionIssues = [];
+            ghostIssues = [];
+            sessionCount = catalog.Sessions.Count;
+            settingsWriteError = settingsError;
+            RefreshStatus();
         }
-        catch (OperationCanceledException) { loaded = null; Status = UiText.ImportCancelled; }
+        catch (OperationCanceledException) { catalog = null; Status = UiText.ImportCancelled; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            catalog = null;
+            Status = UiText.ImportFailed;
+            Details = exception.Message;
+        }
+        finally { IsBusy = false; }
+
+        if (catalog is not null && Completed is { } completed)
+            await completed(catalog);
+    }
+
+    public async Task<LoadedSession?> LoadSessionAsync(SessionCatalogEntry entry, CancellationToken cancellationToken = default)
+    {
+        BeginLoading(UiText.ReadingTelemetry);
+        try
+        {
+            var loaded = await Task.Run(() =>
+            {
+                var result = importer.LoadSession(entry, cancellationToken);
+                return (Result: result, Analysis: result.Session is { } session
+                    ? analyzer.Analyze(session, cancellationToken) : null);
+            }, cancellationToken);
+            sessionIssues = loaded.Result.Issues;
+            ghostIssues = [];
+            RefreshStatus();
+            if (loaded.Result.Session is null || loaded.Analysis is null)
+            {
+                Status += " · " + UiText.SessionUnavailable;
+                return null;
+            }
+            return new(loaded.Result.Session, loaded.Analysis);
+        }
+        catch (OperationCanceledException) { Status = UiText.ImportCancelled; return null; }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
             Status = UiText.ImportFailed;
             Details = exception.Message;
+            return null;
         }
-        finally
+        finally { IsBusy = false; }
+    }
+
+    public async Task<GhostReference?> LoadGhostAsync(Func<GhostLoadResult> load)
+    {
+        BeginLoading(UiText.ReadingGhost);
+        try
         {
-            if (settingsError is not null)
-            {
-                Status += " · " + UiText.SettingsWriteFailed;
-                Details = string.Join(Environment.NewLine, new[] { Details, UiText.SettingsWriteFailed, settingsError }
-                    .Where(line => !string.IsNullOrEmpty(line)));
-            }
-            isBusy = false;
-            OpenFolderCommand.NotifyCanExecuteChanged();
+            var result = await Task.Run(load);
+            ghostIssues = result.Issues;
+            RefreshStatus();
+            return result.Reference;
         }
-        if (!cancellationToken.IsCancellationRequested)
-            Completed?.Invoke(loaded);
+        catch (OperationCanceledException) { Status = UiText.ImportCancelled; return null; }
+        finally { IsBusy = false; }
+    }
+
+    public void ClearGhostIssues()
+    {
+        ghostIssues = [];
+        RefreshStatus();
+    }
+
+    private void BeginLoading(string message)
+    {
+        IsBusy = true;
+        Loading?.Invoke();
+        Status = message;
+    }
+
+    private void RefreshStatus()
+    {
+        var issues = catalogIssues.Concat(sessionIssues).Concat(ghostIssues).ToArray();
+        Status = string.Format(UiText.ImportSummary, sessionCount, issues.Length);
+        Details = string.Join(Environment.NewLine, issues.Select(issue => $"{issue.FileName}: {issue.Message}"));
+        if (sessionCount == 0 && issues.Length == 0)
+            Details = UiText.NoRecorderFiles;
+        if (settingsWriteError is not null)
+        {
+            Status += " · " + UiText.SettingsWriteFailed;
+            Details = string.Join(Environment.NewLine, new[] { Details, UiText.SettingsWriteFailed, settingsWriteError }
+                .Where(line => !string.IsNullOrEmpty(line)));
+        }
     }
 }

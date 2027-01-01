@@ -104,6 +104,10 @@ public static class UiText
     public static string PriorityExplanation => Get(nameof(PriorityExplanation));
     public static string RankBySelectedLapLoss => Get(nameof(RankBySelectedLapLoss));
     public static string Rate => Get(nameof(Rate));
+    public static string ReadingCatalog => Get(nameof(ReadingCatalog));
+    public static string ReadingGhost => Get(nameof(ReadingGhost));
+    public static string SessionUnavailable => Get(nameof(SessionUnavailable));
+    public static string GhostUnavailable => Get(nameof(GhostUnavailable));
     public static string ReadingTelemetry => Get(nameof(ReadingTelemetry));
     public static string ReferenceColumn => Get(nameof(ReferenceColumn));
     public static string ReplayInteractionHint => Get(nameof(ReplayInteractionHint));
