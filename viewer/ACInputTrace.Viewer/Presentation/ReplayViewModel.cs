@@ -5,6 +5,7 @@ using ACInputTrace.Core.Playback;
 using ACInputTrace.Viewer.Resources;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 
 namespace ACInputTrace.Viewer.Presentation;
 
@@ -16,6 +17,7 @@ public sealed class ReplayViewModel : ObservableObject
     private const double SeekToleranceSeconds = 0.000001;
     private readonly MotionAnalyzer motion;
     private readonly ViewerSettingsStore settingsStore;
+    private readonly ILogger<ReplayViewModel> logger;
     private GhostSynchronization synchronization = GhostSynchronization.Distance;
     private bool isPlaying;
     private bool updatingTimeline;
@@ -35,10 +37,11 @@ public sealed class ReplayViewModel : ObservableObject
     private bool showAllLines;
     private bool showSpline;
 
-    public ReplayViewModel(MotionAnalyzer motion, ViewerSettingsStore settingsStore)
+    public ReplayViewModel(MotionAnalyzer motion, ViewerSettingsStore settingsStore, ILogger<ReplayViewModel> logger)
     {
         this.motion = motion;
         this.settingsStore = settingsStore;
+        this.logger = logger;
         SaveMapOrientationCommand = new RelayCommand(SaveMapOrientation, () => !string.IsNullOrWhiteSpace(mapTrackId));
         RotateMapCounterclockwiseCommand = new RelayCommand(() => RotateMap(-QuarterTurnDegrees));
         RotateMapClockwiseCommand = new RelayCommand(() => RotateMap(QuarterTurnDegrees));
@@ -157,6 +160,8 @@ public sealed class ReplayViewModel : ObservableObject
         var result = settingsStore.Load();
         MapRotationDegrees = result.Settings.MapRotationFor(identity.TrackId, identity.Layout);
         MapOrientationStatus = result.Error is null ? "" : UiText.SettingsReadFailed;
+        if (result.Error is not null)
+            logger.LogWarning("Could not read map orientation: {Error}", result.Error);
         SaveMapOrientationCommand.NotifyCanExecuteChanged();
     }
 
@@ -170,6 +175,8 @@ public sealed class ReplayViewModel : ObservableObject
         var layout = mapLayout ?? "";
         var error = settingsStore.Update(settings => settings.WithMapRotation(trackId, layout, MapRotationDegrees));
         MapOrientationStatus = error is null ? UiText.MapOrientationSaved : $"{UiText.SettingsWriteFailed} {error}";
+        if (error is not null)
+            logger.LogWarning("Could not save map orientation for {TrackId} {Layout}: {Error}", trackId, layout, error);
     }
 
     public void TogglePlayback()

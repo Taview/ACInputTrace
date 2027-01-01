@@ -5,12 +5,14 @@ using ACInputTrace.Core.Playback;
 using ACInputTrace.Viewer.Resources;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 
 namespace ACInputTrace.Viewer.Presentation;
 
 public sealed class ViewerViewModel : ObservableObject
 {
     private readonly GhostReferenceSelector ghostSelector;
+    private readonly ILogger<ViewerViewModel> logger;
     private readonly CancellationToken cancellationToken;
     private IReadOnlyList<GhostCandidate> ghostCandidates = [];
     private SessionCatalogEntry? selectedSession;
@@ -31,12 +33,14 @@ public sealed class ViewerViewModel : ObservableObject
     private int replayTabIndex;
 
     public ViewerViewModel(SessionImportViewModel import, ReplayViewModel replay,
-        CornerAnalysisViewModel cornerAnalysis, GhostReferenceSelector ghostSelector, CancellationToken cancellationToken = default)
+        CornerAnalysisViewModel cornerAnalysis, GhostReferenceSelector ghostSelector, ILogger<ViewerViewModel> logger,
+        CancellationToken cancellationToken = default)
     {
         Import = import;
         Replay = replay;
         CornerAnalysis = cornerAnalysis;
         this.ghostSelector = ghostSelector;
+        this.logger = logger;
         this.cancellationToken = cancellationToken;
         UseFastestSectionCommand = new RelayCommand(UseFastestSection, () => CornerAnalysis.FastestLap is not null);
         ReviewCornerCommand = new RelayCommand<CornerReview>(review =>
@@ -306,6 +310,12 @@ public sealed class ViewerViewModel : ObservableObject
         activeGhost = reference;
         if (session is not { } current) return;
         var mode = selectedGhost?.Mode;
+        if (reference is not null)
+            logger.LogInformation("Reference {Mode}: session {ReferenceSessionId}, lap {LapNumber}, time {LapTimeMs:F0} ms; external: {IsExternal}",
+                mode, reference.Session.Identity.Id, reference.Lap.Number, reference.Lap.Result.Time.TotalMilliseconds,
+                !ReferenceEquals(reference.Session, current));
+        else
+            logger.LogInformation("Reference {Mode}: no reference selected", mode);
         if (mode is GhostChoiceMode.AutomaticPersonalBest or GhostChoiceMode.AutomaticSessionBest)
         {
             var label = mode == GhostChoiceMode.AutomaticSessionBest ? UiText.SessionBest : UiText.PersonalBest;
