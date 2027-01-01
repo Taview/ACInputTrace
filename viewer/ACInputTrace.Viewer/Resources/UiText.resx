@@ -159,9 +159,6 @@
   <data name="ImportCancelled" xml:space="preserve">
     <value>Import cancelled.</value>
   </data>
-  <data name="ImportDialogTitle" xml:space="preserve">
-    <value>Import details</value>
-  </data>
   <data name="ImportFailed" xml:space="preserve">
     <value>Telemetry import failed.</value>
   </data>
@@ -242,6 +239,12 @@
   </data>
   <data name="OpenTelemetryFolder" xml:space="preserve">
     <value>Open telemetry folder</value>
+  </data>
+  <data name="RefreshTelemetry" xml:space="preserve">
+    <value>Refresh telemetry</value>
+  </data>
+  <data name="RefreshTelemetryHint" xml:space="preserve">
+    <value>Rescan the current telemetry folder (F5)</value>
   </data>
   <data name="OrientationDisclaimer" xml:space="preserve">
     <value>Directions and car symbols are enlarged. Legacy car orientation may be estimated from movement. Margins use AI corridor offsets, not tyre edges or legal track limits.</value>

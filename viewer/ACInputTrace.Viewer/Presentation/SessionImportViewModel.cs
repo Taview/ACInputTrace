@@ -25,13 +25,12 @@ public sealed class SessionImportViewModel : ObservableObject
     private readonly ILogger<SessionImportViewModel> logger;
     private ViewerSettings settings = new();
     private bool isBusy;
-    private IReadOnlyList<ImportIssue> catalogIssues = [];
-    private IReadOnlyList<ImportIssue> sessionIssues = [];
-    private IReadOnlyList<ImportIssue> ghostIssues = [];
+    private int catalogIssueCount;
+    private int sessionIssueCount;
+    private int ghostIssueCount;
     private int sessionCount;
     private string? settingsWriteError;
     private string status = UiText.OpenFolderPrompt;
-    private string details = "";
 
     public SessionImportViewModel(SessionImporter importer, SessionAnalyzer analyzer,
         ViewerSettingsStore settingsStore, IViewerDialogs dialogs, ILogger<SessionImportViewModel> logger)
@@ -42,12 +41,12 @@ public sealed class SessionImportViewModel : ObservableObject
         this.dialogs = dialogs;
         this.logger = logger;
         OpenFolderCommand = new AsyncRelayCommand(OpenFolderAsync, () => !isBusy);
-        ShowDetailsCommand = new RelayCommand(() => dialogs.ShowImportDetails(
-            string.IsNullOrEmpty(Details) ? Status : Details));
+        RefreshTelemetryCommand = new AsyncRelayCommand(RefreshAsync,
+            () => !isBusy && !string.IsNullOrWhiteSpace(settings.TelemetryFolder));
     }
 
     public IAsyncRelayCommand OpenFolderCommand { get; }
-    public IRelayCommand ShowDetailsCommand { get; }
+    public IAsyncRelayCommand RefreshTelemetryCommand { get; }
     public event Action? Loading;
     public event Func<SessionCatalog, Task>? Completed;
 
@@ -59,39 +58,45 @@ public sealed class SessionImportViewModel : ObservableObject
             if (!SetProperty(ref isBusy, value)) return;
             OnPropertyChanged(nameof(CanSelect));
             OpenFolderCommand.NotifyCanExecuteChanged();
+            RefreshTelemetryCommand.NotifyCanExecuteChanged();
         }
     }
     public bool CanSelect => !IsBusy;
 
     public string Status { get => status; private set => SetProperty(ref status, value); }
-    public string Details { get => details; private set => SetProperty(ref details, value); }
 
     public async Task RestoreAsync(CancellationToken cancellationToken)
     {
         var result = settingsStore.Load();
         settings = result.Settings;
+        RefreshTelemetryCommand.NotifyCanExecuteChanged();
         if (result.Error is { } error)
         {
             logger.LogWarning("Could not read viewer settings: {Error}", error);
             Status = UiText.SettingsReadFailed;
-            Details = error;
             return;
         }
-        if (string.IsNullOrWhiteSpace(settings.TelemetryFolder)) return;
-        if (!Directory.Exists(settings.TelemetryFolder))
+        await RefreshAsync(cancellationToken);
+    }
+
+    private async Task RefreshAsync(CancellationToken cancellationToken)
+    {
+        var folder = settings.TelemetryFolder;
+        if (IsBusy || string.IsNullOrWhiteSpace(folder)) return;
+        if (!Directory.Exists(folder))
         {
-            logger.LogWarning("Saved telemetry folder is unavailable: {Folder}", settings.TelemetryFolder);
+            logger.LogWarning("Saved telemetry folder is unavailable: {Folder}", folder);
             Status = UiText.SavedFolderUnavailable;
-            Details = settings.TelemetryFolder;
             return;
         }
-        await LoadAsync(settings.TelemetryFolder, null, cancellationToken);
+        await LoadAsync(folder, settingsWriteError, cancellationToken);
     }
 
     private async Task OpenFolderAsync(CancellationToken cancellationToken)
     {
         if (dialogs.SelectTelemetryFolder(settings.TelemetryFolder) is not { } folder) return;
         settings = settings with { TelemetryFolder = folder };
+        RefreshTelemetryCommand.NotifyCanExecuteChanged();
         var settingsError = settingsStore.Update(current => current with { TelemetryFolder = folder });
         if (settingsError is not null)
             logger.LogWarning("Could not save telemetry folder setting: {Error}", settingsError);
@@ -109,13 +114,13 @@ public sealed class SessionImportViewModel : ObservableObject
         {
             catalog = await importer.DiscoverFolderAsync(folder, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            catalogIssues = catalog.Issues;
-            sessionIssues = [];
-            ghostIssues = [];
+            catalogIssueCount = catalog.Issues.Count;
+            sessionIssueCount = 0;
+            ghostIssueCount = 0;
             sessionCount = catalog.Sessions.Count;
             logger.LogInformation("Discovered {SessionCount} sessions in {ElapsedMs:F1} ms; {IssueCount} issues",
-                sessionCount, Stopwatch.GetElapsedTime(started).TotalMilliseconds, catalogIssues.Count);
-            LogIssues("Catalog", catalogIssues);
+                sessionCount, Stopwatch.GetElapsedTime(started).TotalMilliseconds, catalogIssueCount);
+            LogIssues("Catalog", catalog.Issues);
             settingsWriteError = settingsError;
             RefreshStatus();
         }
@@ -130,7 +135,6 @@ public sealed class SessionImportViewModel : ObservableObject
             logger.LogError(exception, "Failed to discover telemetry sessions in {Folder}", folder);
             catalog = null;
             Status = UiText.ImportFailed;
-            Details = exception.Message;
         }
         finally { IsBusy = false; }
 
@@ -146,9 +150,9 @@ public sealed class SessionImportViewModel : ObservableObject
         try
         {
             var loaded = await importer.LoadSessionAsync(entry, cancellationToken);
-            sessionIssues = loaded.Issues;
-            LogIssues("Session", sessionIssues);
-            ghostIssues = [];
+            sessionIssueCount = loaded.Issues.Count;
+            LogIssues("Session", loaded.Issues);
+            ghostIssueCount = 0;
             if (loaded.Session is not { } session)
             {
                 logger.LogWarning("Session {SessionId} could not be loaded", entry.Identity.Id);
@@ -177,7 +181,6 @@ public sealed class SessionImportViewModel : ObservableObject
         {
             logger.LogError(exception, "Failed to load or analyze session {SessionId}", entry.Identity.Id);
             Status = UiText.ImportFailed;
-            Details = exception.Message;
             return null;
         }
         finally { IsBusy = false; }
@@ -190,10 +193,10 @@ public sealed class SessionImportViewModel : ObservableObject
         try
         {
             var result = await load();
-            ghostIssues = result.Issues;
-            LogIssues("Reference", ghostIssues);
+            ghostIssueCount = result.Issues.Count;
+            LogIssues("Reference", result.Issues);
             logger.LogInformation("Reference lookup completed in {ElapsedMs:F1} ms; found: {ReferenceFound}; {IssueCount} issues",
-                Stopwatch.GetElapsedTime(started).TotalMilliseconds, result.Reference is not null, ghostIssues.Count);
+                Stopwatch.GetElapsedTime(started).TotalMilliseconds, result.Reference is not null, ghostIssueCount);
             RefreshStatus();
             return result.Reference;
         }
@@ -213,7 +216,7 @@ public sealed class SessionImportViewModel : ObservableObject
 
     public void ClearGhostIssues()
     {
-        ghostIssues = [];
+        ghostIssueCount = 0;
         RefreshStatus();
     }
 
@@ -232,16 +235,10 @@ public sealed class SessionImportViewModel : ObservableObject
 
     private void RefreshStatus()
     {
-        var issues = catalogIssues.Concat(sessionIssues).Concat(ghostIssues).ToArray();
-        Status = string.Format(UiText.ImportSummary, sessionCount, issues.Length);
-        Details = string.Join(Environment.NewLine, issues.Select(issue => $"{issue.FileName}: {issue.Message}"));
-        if (sessionCount == 0 && issues.Length == 0)
-            Details = UiText.NoRecorderFiles;
-        if (settingsWriteError is not null)
-        {
-            Status += " · " + UiText.SettingsWriteFailed;
-            Details = string.Join(Environment.NewLine, new[] { Details, UiText.SettingsWriteFailed, settingsWriteError }
-                .Where(line => !string.IsNullOrEmpty(line)));
-        }
+        var issueCount = catalogIssueCount + sessionIssueCount + ghostIssueCount;
+        Status = sessionCount == 0 && issueCount == 0
+            ? UiText.NoRecorderFiles
+            : string.Format(UiText.ImportSummary, sessionCount, issueCount);
+        if (settingsWriteError is not null) Status += " · " + UiText.SettingsWriteFailed;
     }
 }

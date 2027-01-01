@@ -66,6 +66,7 @@ public partial class App : Application
         clock?.Dispose();
         lifetime.Cancel();
         import?.OpenFolderCommand.Cancel();
+        import?.RefreshTelemetryCommand.Cancel();
         lifetime.Dispose();
         DispatcherUnhandledException -= OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;

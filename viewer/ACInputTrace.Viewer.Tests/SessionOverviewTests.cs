@@ -36,6 +36,14 @@ public sealed class SessionOverviewTests
                 var windowSurface = Assert.IsType<Border>(window.FindName("WindowSurface"));
                 Assert.Equal(app.FindResource("BackgroundBrush"), window.Background);
                 Assert.Equal(window.Background, windowSurface.Background);
+                var refresh = Assert.IsType<Button>(window.FindName("RefreshTelemetryButton"));
+                Assert.Equal("Refresh telemetry", refresh.Content);
+                Assert.Equal("Import.RefreshTelemetryCommand",
+                    System.Windows.Data.BindingOperations.GetBinding(refresh, Button.CommandProperty)?.Path.Path);
+                var refreshKey = Assert.Single(window.InputBindings.OfType<System.Windows.Input.KeyBinding>());
+                Assert.Equal(System.Windows.Input.Key.F5, refreshKey.Key);
+                Assert.Equal("Import.RefreshTelemetryCommand", System.Windows.Data.BindingOperations
+                    .GetBinding(refreshKey, System.Windows.Input.InputBinding.CommandProperty)?.Path.Path);
 
                 var selectors = Assert.IsType<Border>(window.FindName("SessionSelectors"));
                 var choiceLists = new[] { "LapSelector", "SectionSelector" }

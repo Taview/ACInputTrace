@@ -53,6 +53,5 @@ public sealed class ViewerLoggingTests
     private sealed class NoDialogs : IViewerDialogs
     {
         public string? SelectTelemetryFolder(string? initialFolder) => null;
-        public void ShowImportDetails(string details) { }
     }
 }

@@ -9,6 +9,9 @@
         Icon="pack://application:,,,/ACInputTrace.Viewer;component/Resources/ACInputTrace.ico"
         WindowStartupLocation="CenterScreen" Style="{StaticResource {x:Type Window}}"
         Background="{StaticResource BackgroundBrush}">
+    <Window.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding Import.RefreshTelemetryCommand}"/>
+    </Window.InputBindings>
     <Border x:Name="WindowSurface" Background="{StaticResource BackgroundBrush}" Padding="14">
         <Grid>
             <Grid.RowDefinitions>
@@ -21,7 +24,8 @@
             <DockPanel Margin="0,0,0,12">
                 <Button DockPanel.Dock="Right" Content="{x:Static resources:UiText.OpenTelemetryFolder}" Command="{Binding Import.OpenFolderCommand}"
                         Background="{StaticResource PrimaryButtonBrush}" Padding="16,9"/>
-                <Button DockPanel.Dock="Right" Content="{x:Static resources:UiText.ImportDialogTitle}" Command="{Binding Import.ShowDetailsCommand}"/>
+                <Button x:Name="RefreshTelemetryButton" DockPanel.Dock="Right" Content="{x:Static resources:UiText.RefreshTelemetry}"
+                        Command="{Binding Import.RefreshTelemetryCommand}" ToolTip="{x:Static resources:UiText.RefreshTelemetryHint}"/>
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{x:Static resources:UiText.ProductName}" FontSize="26" FontWeight="SemiBold"/>

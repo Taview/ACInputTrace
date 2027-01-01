@@ -8,7 +8,6 @@ namespace ACInputTrace.Viewer.Services;
 public interface IViewerDialogs
 {
     string? SelectTelemetryFolder(string? initialFolder);
-    void ShowImportDetails(string details);
 }
 
 internal sealed class ViewerDialogs : IViewerDialogs
@@ -19,8 +18,4 @@ internal sealed class ViewerDialogs : IViewerDialogs
         if (Directory.Exists(initialFolder)) dialog.InitialDirectory = initialFolder!;
         return dialog.ShowDialog(Application.Current.MainWindow) == true ? dialog.FolderName : null;
     }
-
-    public void ShowImportDetails(string details) =>
-        MessageBox.Show(Application.Current.MainWindow, details, UiText.ImportDialogTitle,
-            MessageBoxButton.OK, MessageBoxImage.Information);
 }

@@ -59,7 +59,6 @@ public static class UiText
     public static string HeatmapExplanation => Get(nameof(HeatmapExplanation));
     public static string HeatmapLegend => Get(nameof(HeatmapLegend));
     public static string ImportCancelled => Get(nameof(ImportCancelled));
-    public static string ImportDialogTitle => Get(nameof(ImportDialogTitle));
     public static string ImportFailed => Get(nameof(ImportFailed));
     public static string ImportSummary => Get(nameof(ImportSummary));
     public static string IncludeInvalidPartialLaps => Get(nameof(IncludeInvalidPartialLaps));
@@ -87,6 +86,8 @@ public static class UiText
     public static string OpenFolderEmptyState => Get(nameof(OpenFolderEmptyState));
     public static string OpenFolderPrompt => Get(nameof(OpenFolderPrompt));
     public static string OpenTelemetryFolder => Get(nameof(OpenTelemetryFolder));
+    public static string RefreshTelemetry => Get(nameof(RefreshTelemetry));
+    public static string RefreshTelemetryHint => Get(nameof(RefreshTelemetryHint));
     public static string OrientationDisclaimer => Get(nameof(OrientationDisclaimer));
     public static string OrientationLegend => Get(nameof(OrientationLegend));
     public static string OverviewPrompt => Get(nameof(OverviewPrompt));
