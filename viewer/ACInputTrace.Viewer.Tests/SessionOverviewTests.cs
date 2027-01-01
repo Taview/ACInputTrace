@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Globalization;
+using System.Reflection;
 using ACInputTrace.Viewer.Views;
 using ACInputTrace.Viewer.Presentation;
 using Xunit;
@@ -28,6 +29,8 @@ public sealed class SessionOverviewTests
                 Assert.Equal(app.FindResource("BackgroundBrush"), grid.AlternatingRowBackground);
 
                 var window = new MainWindow();
+                Assert.Equal("SimRace Telemetry Lab", window.Title);
+                Assert.Equal(window.Title, typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product);
                 Assert.NotNull(window.Icon);
                 Assert.True(window.Icon.Width > 0 && window.Icon.Height > 0);
                 var windowSurface = Assert.IsType<Border>(window.FindName("WindowSurface"));

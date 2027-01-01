@@ -12,11 +12,8 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="ACInputTrace" xml:space="preserve">
-    <value>ACInputTrace</value>
-  </data>
-  <data name="ACInputTraceTelemetryViewer" xml:space="preserve">
-    <value>ACInputTrace · Telemetry Viewer</value>
+  <data name="ProductName" xml:space="preserve">
+    <value>SimRace Telemetry Lab</value>
   </data>
   <data name="AISpline" xml:space="preserve">
     <value>AI spline</value>

@@ -1,6 +1,8 @@
-# ACInputTrace
+# SimRace Telemetry Lab
 
 Lightweight input visualization and offline lap telemetry analysis for Assetto Corsa.
+
+Formerly named ACInputTrace. The internal project and recorder identifiers, installation directory and per-user settings path are unchanged for compatibility.
 
 ## Requirements
 
@@ -40,7 +42,7 @@ Without an argument the script prompts for the installation directory. Press Ent
 
 ## Usage
 
-Enable the Lua app in CSP/Assetto Corsa as needed and open ACInputTrace from the in-game app sidebar. The live graph shows brake (red), throttle (green) and absolute steering (yellow). Move or resize the app as needed.
+Enable the Lua app in CSP/Assetto Corsa as needed and open SimRace Telemetry Lab Recorder from the in-game app sidebar. The live graph shows brake (red), throttle (green) and absolute steering (yellow). Move or resize the app as needed.
 
 Lap CSV files and session results are written to `apps/lua/ACInputTrace/telemetry/` when laps finish. Open `telemetry_viewer.html` in your browser and select the telemetry folder, or drag the matching lap, results, session and geometry CSVs into it. It is the unified replay and analysis viewer; the previous `session_replay.html` URL redirects to it. The viewer works locally and does not upload data.
 

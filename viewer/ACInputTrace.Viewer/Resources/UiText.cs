@@ -10,8 +10,7 @@ public static class UiText
     private static string Get(string key) => ResourceManager.GetString(key)
         ?? throw new MissingManifestResourceException(key);
 
-    public static string ACInputTrace => Get(nameof(ACInputTrace));
-    public static string ACInputTraceTelemetryViewer => Get(nameof(ACInputTraceTelemetryViewer));
+    public static string ProductName => Get(nameof(ProductName));
     public static string AISpline => Get(nameof(AISpline));
     public static string AiBoundariesLegend => Get(nameof(AiBoundariesLegend));
     public static string AllLines => Get(nameof(AllLines));
