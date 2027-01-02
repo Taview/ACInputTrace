@@ -6,3 +6,4 @@ telemetry/
 .vs/
 *.user
 *.suo
+/viewer/.github/copilot-instructions.md
